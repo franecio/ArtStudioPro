@@ -1,0 +1,14 @@
+﻿# .gitignore
+android_apk/.gradle/
+android_apk/app/build/
+android_apk/build/
+android_apk/local.properties
+android_apk/.idea/
+*.iml
+.DS_Store
+Thumbs.db
+_w*.py
+_p*.py
+_fix*.py
+_patch*.py
+__pycache__/
