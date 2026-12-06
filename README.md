@@ -43,3 +43,13 @@ gradlew.bat assembleDebug
 - Novo desenho: modal completo (nome, tamanho, DPI, fundo, presets).
 - Android: WebView est?vel, MainActivity Java, fallback de erro.
 - APK release: ArtStudioPro-v1.0.1-release.apk
+
+
+## Release 1.0.2 (aprimorado)
+- Editor funcional: salvar, autosave, desfazer/refazer.
+- Troca de ferramenta por clique e atalhos (B/E/V/G/I/S/L/R).
+- Controle de cor/tamanho/opacidade/suavidade no painel.
+- Nome do projeto edit?vel no topo.
+- Camadas: adicionar, renomear, visibilidade, excluir, selecionar.
+- Zoom (+/-/ajustar) e status de salvamento.
+- Android APK 1.0.2 (versionCode 3).

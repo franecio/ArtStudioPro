@@ -1,3 +1,29 @@
 ﻿@import url("./main.css");
 @import url("./panels.css");
 @import url("./editor.css");
+
+/* v1.0.2 polish */
+.folder-chip{border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:#cfd7ea;padding:7px 12px;border-radius:999px;cursor:pointer;font-size:12px}
+.folder-chip.active,.folder-chip:hover{background:rgba(122,162,255,.14);color:#fff;border-color:rgba(122,162,255,.35)}
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:36px 20px;border:1px dashed rgba(255,255,255,.1);border-radius:18px;margin:18px 0;color:#c7d0e2}
+.empty-icon{font-size:28px;opacity:.8}
+.empty-title{font-size:18px;font-weight:700;color:#fff}
+.empty-hint{font-size:13px;opacity:.75}
+.primary-btn{background:linear-gradient(180deg,#7aa2ff,#5b84f2);color:#08111f;border:none;padding:10px 16px;border-radius:12px;font-weight:700;cursor:pointer}
+.ghost-btn{background:rgba(255,255,255,.04);color:#e8ecf5;border:1px solid rgba(255,255,255,.08);padding:10px 16px;border-radius:12px;cursor:pointer}
+.project-menu{position:fixed;z-index:9999;min-width:170px;background:#171b22;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:6px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.project-menu button{display:block;width:100%;text-align:left;background:transparent;border:none;color:#e8ecf5;padding:10px 10px;border-radius:10px;cursor:pointer}
+.project-menu button:hover{background:rgba(255,255,255,.06)}
+.project-menu button.danger{color:#ff9b9b}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(16px);background:#1a2130;color:#fff;padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.08);opacity:0;pointer-events:none;transition:.18s;z-index:10000;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.preset-card.active{outline:2px solid rgba(122,162,255,.7);background:rgba(122,162,255,.10)}
+.project-card{position:relative}
+.project-more{position:absolute;top:10px;right:10px;width:30px;height:30px;border-radius:9px;border:1px solid rgba(255,255,255,.1);background:rgba(10,12,18,.55);color:#fff;cursor:pointer}
+.project-more:hover{background:rgba(122,162,255,.2)}
+.gallery-folder-badge{position:absolute;left:10px;bottom:10px;background:rgba(0,0,0,.55);color:#fff;font-size:10px;padding:4px 8px;border-radius:999px}
+.folder-thumb{display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#273149,#171d2a)}
+.folder-glyph{font-size:34px}
+.new-tile .project-thumb,.import-tile .project-thumb{display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#1a2336,#141923)}
+.thumb-new{font-size:42px;color:#8fb0ff}
+.thumb-muted{display:flex;align-items:center;justify-content:center;color:#9aa6bf;background:#121721;min-height:140px}
