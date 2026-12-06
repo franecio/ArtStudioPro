@@ -1,5 +1,4 @@
-
-/* ArtStudio Pro - UI controller */
+/* ArtStudio Pro - UI controller (clean rebuild) */
 (() => {
   'use strict';
   const ASP = window.ASP;
@@ -7,1427 +6,1278 @@
   const $ = ASP.$;
 
   class UIController {
-    $(sel){ if(!sel) return null; if(sel.startsWith('#')||sel.startsWith('.')||sel.includes(' ')||sel.startsWith('[')) return document.querySelector(sel); return document.getElementById(sel); }
-    $$(sel){ return Array.from(document.querySelectorAll(sel)); }
     constructor() {
-      this.db = ASP.db;
-      this.drawing = ASP.drawing;
       this.project = null;
-      this._els = null;
-      this.db = ASP.db;
-      this.projectsCache = [];
+      this.activeTool = 'brush';
+      this.primaryColor = '#7aa2ff';
+      this.secondaryColor = '#ffffff';
+      this.recent = [];
       this.galleryFilter = 'all';
-      this.dragLayerId = null;
+      this.view = 'gallery';
+      this._presetCategory = 'illustration';
+      this._raf = null;
+      this._needsRender = true;
+      this._isDrawing = false;
+      this._spaceDown = false;
+      this._lastPointer = null;
+      this._pointerId = null;
+      this._pendingImportAfterCreate = false;
+      this._dragState = null;
+      this.els = {};
     }
 
-        init() {
-      this.brushes = ASP.BrushEngine;
-      this.layers = ASP.layers;
-      this.color = ASP.ColorManager;
-      this.animation = new ASP.AnimationEditor();
-      this.cacheEls();
-      this.bindTopbar();
-      this.bindTools();
-      this.bindPanels();
-      this.bindModals();
-      this.bindEvents();
-      try{ this.color.init?.(); }catch(e){}
-      this.bindCanvasModal?.();
-      this.drawing = new ASP.DrawingEngine(this.els.drawCanvas, this.els.overlayCanvas);
-      this.history = ASP.history;
-      try{
-        const origSet = this.color?.setColor?.bind(this.color);
-        if (origSet && this.color && !this.color.__patched){
-          this.color.__patched=true;
-          this.color.setColor = (c)=>{ origSet(c); const dot=document.getElementById('brushColorDot'); if(dot) dot.style.background=c; this.drawing?.setColor?.(c); };
-        }
-      }catch(e){}
-      this.syncBrushUI();
-      this.syncToolUI();
-      this.showGallery();
-      this.refreshGallery();
-    }
-    async renderProjects(){
-      const grid = this.els.projectGrid;
-      const empty = this.els.galleryEmpty;
-      const q = (this.els.gallerySearch?.value||'').toLowerCase().trim();
-      const filter = this.els.gallerySort?.value || 'updated';
-      let items = await ASP.db.listProjects();
-      if (q) items = items.filter(p => (p.name||'').toLowerCase().includes(q));
-      items.sort((a,b)=>{
-        if (filter==='created') return (b.createdAt||0)-(a.createdAt||0);
-        if (filter==='name') return (a.name||'').localeCompare(b.name||'');
-        return (b.updatedAt||0)-(a.updatedAt||0);
-      });
-      grid.innerHTML='';
-      if (!items.length){ empty?.classList.remove('hidden'); return; }
-      empty?.classList.add('hidden');
-      for (const p of items){
-        const card = document.createElement('div');
-        card.className='project-card';
-        const thumb = p.thumbnail ? `<img src="${p.thumbnail}" alt="">` : `<div class="project-thumb-empty">🎨</div>`;
-        const date = new Date(p.updatedAt||p.createdAt||Date.now()).toLocaleDateString();
-        card.innerHTML = `
-          <div class="project-thumb" data-open="${p.id}">${thumb}</div>
-          <div class="project-meta">
-            <div class="project-name" title="${(p.name||'Sem nome').replace(/"/g,'&quot;')}">${p.name||'Sem nome'}</div>
-            <div class="project-sub">${p.width||0}×${p.height||0} · ${date}</div>
-          </div>
-          <div class="project-actions">
-            <button class="mini-btn" data-dup="${p.id}" title="Duplicar">⧉</button>
-            <button class="mini-btn" data-rename="${p.id}" title="Renomear">✎</button>
-            <button class="mini-btn danger" data-del="${p.id}" title="Excluir">🗑</button>
-          </div>`;
-        card.querySelector('[data-open]')?.addEventListener('click', ()=> this.openProject(p.id));
-        card.querySelector('[data-dup]')?.addEventListener('click', async (e)=>{ e.stopPropagation(); await this.duplicateProject(p.id); });
-        card.querySelector('[data-del]')?.addEventListener('click', async (e)=>{ e.stopPropagation(); await this.deleteProject(p.id); });
-        card.querySelector('[data-rename]')?.addEventListener('click', async (e)=>{
-          e.stopPropagation();
-          const name = prompt('Novo nome do projeto:', p.name||'Projeto');
-          if (!name) return;
-          const proj = await ASP.db.getProject(p.id);
-          if (!proj) return;
-          proj.name = name; proj.updatedAt = Date.now();
-          await ASP.db.saveProject(proj);
-          await this.renderProjects();
-        });
-        grid.appendChild(card);
-      }
-    }
+    el(id){ return document.getElementById(id); }
+
     cacheEls() {
-      this.els = {
-        galleryView: $('#galleryView'),
-        editorView: $('#editorView'),
-        projectGrid: $('#projectGrid'),
-        galleryEmpty: $('#galleryEmpty'),
-        gallerySearch: $('#gallerySearch'),
-        gallerySort: $('#gallerySort'),
-        statusLeft: $('#statusLeft'),
-        statusRight: $('#statusRight'),
-        canvasViewport: $('#canvasViewport'),
-        mainCanvas: $('#mainCanvas'),
-        overlayCanvas: $('#overlayCanvas'),
-        brushList: $('#brushList'),
-        layerList: $('#layerList'),
-        animBar: $('#animBar'),
-        timelineTrack: $('#timelineTrack'),
-        layerBlend: $('#layerBlend'),
-        layerOpacity: $('#layerOpacity'),
-        layerOpacityVal: $('#layerOpacityVal'),
-        brushSize: $('#brushSize'),
-        brushSizeVal: $('#brushSizeVal'),
-        brushOpacity: $('#brushOpacity'),
-        brushOpacityVal: $('#brushOpacityVal'),
-        projectNameLabel: $('#projectNameLabel'),
-        canvasInfoLabel: $('#canvasInfoLabel'),
-        zoomLabel: $('#zoomLabel'),
-        brushNameLabel: $('#brushNameLabel'),
-        brushSizeHud: $('#brushSizeHud'),
-        cursorPos: $('#cursorPos'),
-        activeToolLabel: $('#activeToolLabel'),
-        colorHex: $('#colorHex'),
-        primaryColorDot: $('#primaryColorDot'),
-        secondaryColorDot: $('#secondaryColorDot'),
-        brushColorDot: $('#brushColorDot'),
-      };
+      const ids = [
+        'galleryView','editorView','projectsGrid','emptyGallery','gallerySearch','galleryFilter','galleryViewMode','gallerySort','projectCountLabel',
+        'btnNewProject','btnNewProjectEmpty','btnOpenProject','btnImportImageHome','btnNewFolder','btnBackGallery',
+        'fileImportImage','fileOpenProject','newProjectModal','btnCancelNewProject','btnCreateProject',
+        'newProjectName','newW','newH','newDpi','newBg','newBgColor','customBgSwatch','presetGrid','canvasCatTabs',
+        'canvasPreviewPaper','canvasPreviewMeta','canvasPreviewRatio','canvasSizeLabel','canvasSizeNote','orientationSeg',
+        'docTitle','docMeta','canvasViewport','stageWrap','canvasStack','checkerCanvas','mainCanvas','overlayCanvas',
+        'btnUndo','btnRedo','toolBrush','toolEraser','toolSmudge','toolFill','toolEyedropper','toolShape','toolText','toolMove','toolLasso','btnToolSelectRect','btnToolSelectEllipse','btnToolTransform',
+        'setSize','setSizeVal','setOpacity','setOpacityVal','setHardness','setHardnessVal','setSpacing','setSpacingVal','setFlow','setFlowVal','setStab','setStabVal','setTexture','setTextureVal',
+        'brushList','btnAddBrush','colorWheel','valueSquare','svCursor','hueRange','colorHex','colorR','colorG','colorB','rgbLabel','hsvLabel','primaryColorSwatch','btnSwapColors','recentColors','paletteColors','btnAddSwatch','btnAddPalette',
+        'layersList','btnAddLayer','btnDeleteLayer','btnDuplicateLayer','btnMergeLayer','btnClearLayer','layerOpacity','layerOpacityVal','layerBlend',
+        'zoomLabel','zoomRange','btnZoomIn','btnZoomOut','btnResetView','rotationLabel','toggleGrid','gridSize','btnGuides','btnSymmetry','symmetryPos','guidesModal','toggleSymmetry',
+        'btnExport','btnShare','btnAnimation','exportModal','exportFormat','exportQuality','exportMerged','btnDoExport',
+        'animationPanel','btnAddFrame','btnDupFrame','btnDeleteFrame','btnAnimPlay','btnAnimStop','btnExportGif','animFrames','animFps','animFpsLabel','animOnion',
+        'statusLeft','statusRight','statusBar','toolHint','brushSizeRail','brushSizeRailLabel',
+        'menuFile','menuFileBtn','menuFileDropdown'
+      ];
+      ids.forEach(id => this.els[id] = this.el(id));
+      // aliases used by old code paths
+      this.els.importImageInput = this.els.fileImportImage;
+      this.els.openProjectInput = this.els.fileOpenProject;
+      this.els.newProjectBtn = this.els.btnNewProject;
+      this.els.openProjectBtn = this.els.btnOpenProject;
+      this.els.importImageBtn = this.els.btnImportImageHome;
+      this.els.newFolderBtn = this.els.btnNewFolder;
+      this.els.backGalleryBtn = this.els.btnBackGallery;
+      this.els.saveProjectBtn = this.el('btnSaveProject');
+      this.els.exportBtn = this.els.btnExport;
+      this.els.shareBtn = this.els.btnShare;
+      this.els.undoBtn = this.els.btnUndo;
+      this.els.redoBtn = this.els.btnRedo;
     }
 
-    /* ---------- Views ---------- */
+    toast(msg) {
+      let t = document.querySelector('.toast');
+      if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(this._toastT);
+      this._toastT = setTimeout(()=>t.classList.remove('show'), 1800);
+    }
+
+    setStatus(left, right) {
+      if (left !== undefined && this.els.statusLeft) this.els.statusLeft.textContent = left;
+      if (right !== undefined && this.els.statusRight) this.els.statusRight.textContent = right;
+    }
+
+    async init() {
+      this.cacheEls();
+      await ASP.DB.init();
+      this.bindGlobal();
+      this.bindGallery();
+      this.bindEditor();
+      this.bindColor();
+      this.bindBrushes();
+      this.bindAnimationExport();
+      this.buildPresetGrid('illustration');
+      this.setActiveTool('brush');
+      this.showGallery();
+      await this.renderProjects();
+      this.renderColorUI();
+      this.loop();
+      window.addEventListener('resize', ()=> this.resizeEditor());
+    }
+
     showGallery() {
-      this.els.galleryView.classList.remove('hidden');
-      this.els.editorView.classList.add('hidden');
-      this.setStatus('Galeria');
-      this.refreshGallery();
+      this.view = 'gallery';
+      this.els.galleryView?.classList.remove('hidden');
+      this.els.editorView?.classList.add('hidden');
+      this.setStatus('Galeria', '');
     }
     showEditor() {
-      this.els.galleryView.classList.add('hidden');
-      this.els.editorView.classList.remove('hidden');
-    }
-    setStatus(left, right) {
-      if (left !== undefined) this.els.statusLeft.textContent = left;
-      if (right !== undefined) this.els.statusRight.textContent = right;
+      this.view = 'editor';
+      this.els.galleryView?.classList.add('hidden');
+      this.els.editorView?.classList.remove('hidden');
+      this.resizeEditor();
+      this.renderLayers();
+      this.syncProjectMeta();
+      this.markDirtyRender();
     }
 
-    /* ---------- Projects ---------- */
-    async refreshGallery() {
-      const list = await this.db.getAllProjects();
-      this.projectsCache = list;
-      this.renderGallery();
-    }
-    renderGallery() {
-      const q = (this.els.gallerySearch.value||'').toLowerCase().trim();
-      const sort = this.els.gallerySort.value;
-      let items = [...this.projectsCache];
-      if (this.galleryFilter === 'recent') {
-        const week = Date.now() - 7*86400000;
-        items = items.filter(p => (p.updatedAt||0) >= week);
-      }
+    // ---------- Gallery ----------
+    async renderProjects() {
+      const grid = this.els.projectsGrid;
+      const empty = this.els.emptyGallery;
+      if (!grid) return;
+      const q = (this.els.gallerySearch?.value || '').toLowerCase().trim();
+      const filter = this.galleryFilter || 'all';
+      let items = await ASP.DB.listProjects();
+      if (filter === 'recent') items = items.filter(p => (Date.now() - (p.updatedAt||p.createdAt||0)) < 1000*60*60*24*14);
       if (q) items = items.filter(p => (p.name||'').toLowerCase().includes(q));
-      items.sort((a,b)=>{
-        if (sort==='name_asc') return (a.name||'').localeCompare(b.name||'');
-        if (sort==='name_desc') return (b.name||'').localeCompare(a.name||'');
-        if (sort==='created_desc') return (b.createdAt||0)-(a.createdAt||0);
-        if (sort==='created_asc') return (a.createdAt||0)-(b.createdAt||0);
-        if (sort==='updated_asc') return (a.updatedAt||0)-(b.updatedAt||0);
-        return (b.updatedAt||0)-(a.updatedAt||0);
-      });
-      const grid = this.els.projectGrid;
-      grid.querySelectorAll('.project-card:not(.new-project-card)').forEach(n=>n.remove());
-      this.els.galleryEmpty.classList.toggle('hidden', items.length>0);
+      // folder filter support
+      if (filter.startsWith('folder:')) {
+        const folder = filter.slice(7);
+        items = items.filter(p => (p.folder||'') === folder);
+      }
+      items.sort((a,b)=> (b.updatedAt||0)-(a.updatedAt||0));
+      grid.innerHTML = '';
+      if (this.els.projectCountLabel) this.els.projectCountLabel.textContent = String(items.length);
+      if (!items.length) { empty && (empty.style.display='block'); return; }
+      empty && (empty.style.display='none');
+
+      // if folders view, show folder cards then items
+      if (filter === 'folders') {
+        const all = await ASP.DB.listProjects();
+        const folders = Array.from(new Set(all.map(p=>p.folder).filter(Boolean))).sort();
+        if (!folders.length) { empty && (empty.style.display='block'); empty && (empty.innerHTML='<div class="empty-icon">??</div><h3>Nenhuma pasta</h3><p>Crie uma pasta para organizar seus projetos.</p>'); return; }
+        empty && (empty.style.display='none');
+        folders.forEach(folder => {
+          const count = all.filter(p=>p.folder===folder).length;
+          const card = document.createElement('div');
+          card.className = 'project-card';
+          card.innerHTML = `
+            <div class="project-thumb"><div class="project-thumb-empty">??</div></div>
+            <div class="project-meta">
+              <div class="project-name">${U.escape(folder)}</div>
+              <div class="project-sub">${count} projeto(s)</div>
+              <div class="project-actions">
+                <button class="mini-btn" data-action="open-folder">Abrir</button>
+                <button class="mini-btn" data-action="rename-folder">Renomear</button>
+              </div>
+            </div>`;
+          card.querySelector('[data-action="open-folder"]').onclick = (e)=>{ e.stopPropagation(); this.galleryFilter='folder:'+folder; this.renderProjects(); };
+          card.querySelector('[data-action="rename-folder"]').onclick = async (e)=>{ e.stopPropagation(); const nn = prompt('Novo nome da pasta:', folder); if(!nn||!nn.trim()) return; await this.renameFolder(folder, nn.trim()); };
+          card.onclick = ()=>{ this.galleryFilter='folder:'+folder; this.renderProjects(); };
+          grid.appendChild(card);
+        });
+        return;
+      }
+
+      // folder header when inside a folder
+      if (filter.startsWith('folder:')) {
+        const folder = filter.slice(7);
+        const head = document.createElement('div');
+        head.style.cssText='grid-column:1/-1;display:flex;gap:8px;align-items:center;margin-bottom:4px;';
+        head.innerHTML = `<button class="btn ghost" id="backFoldersBtn">? Pastas</button><div style="font-weight:700">?? ${U.escape(folder)}</div>`;
+        grid.appendChild(head);
+        head.querySelector('#backFoldersBtn').onclick = ()=>{ this.galleryFilter='folders'; this.renderProjects(); };
+      }
+
       for (const p of items) {
         const card = document.createElement('div');
         card.className = 'project-card';
-        card.dataset.id = p.id;
-        const thumb = document.createElement('div');
-        thumb.className = 'project-thumb';
-        if (p.thumbnail) {
-          const img = document.createElement('img'); img.src=p.thumbnail; img.alt=p.name||'';
-          thumb.appendChild(img);
-        } else {
-          thumb.innerHTML = '<div class="muted" style="padding:12px;font-size:12px">Sem miniatura</div>';
-        }
-        const meta = document.createElement('div');
-        meta.className='project-meta';
-        meta.innerHTML = `<div class="project-name">${U.esc(p.name||'Sem nome')}</div>
-          <div class="project-date">${U.esc(U.fmtDate(p.updatedAt||p.createdAt))} ? ${p.width||0}?${p.height||0}</div>`;
-        const actions = document.createElement('div');
-        actions.className='project-actions';
-        actions.innerHTML = `
-          <button class="mini-btn" data-act="open" title="Abrir">Abrir</button>
-          <button class="mini-btn" data-act="dup" title="Duplicar">Duplicar</button>
-          <button class="mini-btn" data-act="rename" title="Renomear">Renomear</button>
-          <button class="mini-btn danger" data-act="del" title="Excluir">Excluir</button>`;
-        actions.addEventListener('click', async (e)=>{
-          e.stopPropagation();
-          const btn = e.target.closest('[data-act]'); if(!btn) return;
-          const act = btn.dataset.act;
-          if (act==='open') this.openProject(p.id);
-          if (act==='dup') { await this.db.duplicateProject(p.id); this.refreshGallery(); }
-          if (act==='rename') {
-            const name = prompt('Novo nome:', p.name||''); if(name!==null){ p.name=name.trim()||p.name; p.updatedAt=Date.now(); await this.db.putProject(p); this.refreshGallery(); }
-          }
-          if (act==='del') { if(confirm(`Excluir "${p.name||'projeto'}"?`)){ await this.db.deleteProject(p.id); this.refreshGallery(); } }
-        });
-        card.appendChild(thumb); card.appendChild(meta); card.appendChild(actions);
-        card.addEventListener('dblclick', ()=> this.openProject(p.id));
-        card.addEventListener('click', (e)=>{ if(!e.target.closest('.project-actions')){} });
+        const thumb = p.thumbnail ? `<img class="project-thumb-img" src="${p.thumbnail}" alt="thumb">` : `<div class="project-thumb-empty">??</div>`;
+        const date = new Date(p.updatedAt||p.createdAt||Date.now()).toLocaleDateString('pt-BR');
+        card.innerHTML = `
+          <div class="project-thumb">${thumb}</div>
+          <div class="project-meta">
+            <div class="project-name">${U.escape(p.name || 'Sem nome')}</div>
+            <div class="project-sub">${p.width||0}?${p.height||0} ? ${date}${p.folder?` ? ?? ${U.escape(p.folder)}`:''}</div>
+            <div class="project-actions">
+              <button class="mini-btn" data-action="open">Abrir</button>
+              <button class="mini-btn" data-action="dup">Duplicar</button>
+              <button class="mini-btn" data-action="move">Pasta</button>
+              <button class="mini-btn danger" data-action="del">Excluir</button>
+            </div>
+          </div>`;
+        card.querySelector('[data-action="open"]').onclick = (e)=>{ e.stopPropagation(); this.openProject(p.id); };
+        card.querySelector('[data-action="dup"]').onclick = async (e)=>{ e.stopPropagation(); await this.duplicateProject(p.id); };
+        card.querySelector('[data-action="move"]').onclick = async (e)=>{ e.stopPropagation(); await this.moveProjectToFolder(p.id); };
+        card.querySelector('[data-action="del"]').onclick = async (e)=>{ e.stopPropagation(); await this.deleteProject(p.id); };
+        card.onclick = () => this.openProject(p.id);
         grid.appendChild(card);
       }
     }
 
-    async openProject(id) {
-      const proj = await this.db.getProject(id);
-      if (!proj) { alert('Projeto n?o encontrado.'); return; }
-      await this.loadProject(proj);
+    async renameFolder(oldName, newName) {
+      const all = await ASP.DB.listProjects();
+      for (const p of all) { if (p.folder === oldName) { p.folder = newName; await ASP.DB.putProject(p); } }
+      if (this.galleryFilter === 'folder:'+oldName) this.galleryFilter = 'folder:'+newName;
+      await this.renderProjects();
+      this.toast('Pasta renomeada.');
     }
-
-    async loadProject(project) {
-      ASP.state.project = project;
-      ASP.state.activeLayerId = project.activeLayerId || project.layers?.[0]?.id;
-      if (!project.frames) project.frames = [];
-      this.showEditor();
-      this.setupCanvasForProject(project);
-      this.syncProjectUI();
-      this.renderLayers();
-      this.renderBrushes();
-      this.syncBrushUI();
-      this.syncLayerControls();
-      this.setStatus('Projeto carregado');
-      this.updateHistoryButtons();
-      this.updateUndoRedoLabels();
-    }
-
-    setupCanvasForProject(project) {
-      const d = ASP.drawing;
-      d.setProject(project);
-      // ensure layer canvases exist (db gives dataURLs only sometimes)
-      for (const l of project.layers) {
-        if (!l.canvas) {
-          l.canvas = U.makeCanvas(project.width, project.height);
-          l.ctx = l.canvas.getContext('2d');
-          if (l.dataURL) {
-            // async load
-            const img = new Image();
-            img.onload = ()=>{ l.ctx.clearRect(0,0,project.width,project.height); l.ctx.drawImage(img,0,0); d.render(); };
-            img.src = l.dataURL;
-          }
-        } else {
-          l.ctx = l.canvas.getContext('2d');
-        }
-      }
-      d.resizeCanvasToDisplay();
-      d.fitToView();
-      d.render();
-      d.renderOverlay();
-      d.setTool(ASP.state.tool || 'brush');
-      // wire callbacks
-      d.onChange = () => { this.markDirty(); };
-      d.onViewChange = () => { this.syncViewUI(); };
-      d.onCursor = (p) => { this.els.cursorPos.textContent = `${Math.floor(p.x)}, ${Math.floor(p.y)}`; };
-    }
-
-    syncProjectUI() {
-      const p = ASP.state.project; if(!p) return;
-      this.els.projectNameLabel.textContent = p.name || 'Sem nome';
-      this.els.canvasInfoLabel.textContent = `${p.width} ? ${p.height}px`;
-      this.syncViewUI();
-    }
-    syncViewUI(){
-      const d = ASP.drawing; if(!d) return;
-      this.els.zoomLabel.textContent = Math.round((d.zoom||1)*100) + '%';
-      const zl = $('#zoomLabel'); if(zl) zl.textContent = Math.round((d.zoom||1)*100)+'%';
-    }
-
-    newProject(opts) {
-      const project = ASP.createDefaultProject(opts);
-      return project;
-    }
-
-    async createAndOpenProject(opts) {
-      const p = this.newProject(opts);
-      await this.db.putProject(p);
-      await this.loadProject(p);
-      await this.refreshGallery();
-    }
-
-    markDirty() {
-      const p = ASP.state.project; if(!p) return;
+    async moveProjectToFolder(id) {
+      const p = await ASP.DB.getProject(id);
+      if (!p) return;
+      const all = await ASP.DB.listProjects();
+      const folders = Array.from(new Set(all.map(x=>x.folder).filter(Boolean)));
+      const hint = folders.length ? ('Pastas: ' + folders.join(', ')) : 'Nenhuma pasta ainda.';
+      const name = prompt('Nome da pasta para este projeto (vazio = remover da pasta):\n'+hint, p.folder||'');
+      if (name === null) return;
+      p.folder = name.trim();
       p.updatedAt = Date.now();
-      // thumbnail async
-      clearTimeout(this._thumbTimer);
-      this._thumbTimer = setTimeout(async ()=>{
-        try {
-          const thumb = ASP.drawing.exportMergedCanvas(0.15);
-          p.thumbnail = thumb.toDataURL('image/jpeg', 0.72);
-          // persist layer snapshots for reload
-          for (const l of p.layers) { if (l.canvas) l.dataURL = l.canvas.toDataURL('image/png'); }
-          await this.db.putProject(U.cloneProjectMeta(p));
-        } catch(e){ console.warn('thumb/save fail', e); }
-      }, 600);
-      this.updateHistoryButtons();
+      await ASP.DB.putProject(p);
+      await this.renderProjects();
+      this.toast(p.folder ? 'Movido para pasta.' : 'Removido da pasta.');
     }
 
-    /* ---------- Topbar / menus ---------- */
-
-    async saveCurrent(notify){
-      const p = ASP.state.project; if(!p) return;
-      p.updatedAt = Date.now();
-      for (const l of p.layers) { if (l.canvas) l.dataURL = l.canvas.toDataURL('image/png'); }
-      try { p.thumbnail = ASP.drawing.exportMergedCanvas(0.15).toDataURL('image/jpeg',0.72); } catch(_){}
-      await this.db.putProject(U.cloneProjectMeta(p));
-      this.setStatus(notify ? 'Projeto salvo' : 'Salvo');
-      if (notify) this.toast('Projeto salvo.');
+    async duplicateProject(id) {
+      const p = await ASP.DB.getProject(id); if(!p) return;
+      const clone = JSON.parse(JSON.stringify(p));
+      clone.id = U.uid('proj');
+      clone.name = (p.name||'Projeto') + ' c?pia';
+      clone.createdAt = Date.now(); clone.updatedAt = Date.now();
+      await ASP.DB.putProject(clone);
+      await this.renderProjects();
+      this.toast('Projeto duplicado.');
     }
-    renderBrushList(){
-      const list=this.els.brushList; if(!list) return;
-      const cats=['sketch','ink','paint','texture'];
-      const active=this.brushes?.activeId || this.activeBrush;
-      const q=(this.els.brushSearch?.value||'').toLowerCase();
-      list.innerHTML='';
-      this.brushes.list().filter(b=>!q || b.name.toLowerCase().includes(q) || b.category.includes(q)).forEach(b=>{
-        const el=document.createElement('button');
-        el.className='brush-item'+(b.id===active?' active':'');
-        el.dataset.brush=b.id;
-        el.innerHTML=`<span class="brush-icon">${b.icon||'?'}</span><span class="brush-name">${b.name}</span><span class="brush-cat">${b.category}</span>`;
-        el.addEventListener('click', ()=>{ this.setBrush(b.id); });
-        list.appendChild(el);
-      });
-    }
-    setBrush(id){ this.activeBrush=id; this.brushes?.setActive(id); if(this.drawing) this.drawing.setBrush(id); this.renderBrushList(); const b=this.brushes?.get(id); if(this.els.activeBrushLabel) this.els.activeBrushLabel.textContent=b?.name||id; }
-    setBrushSize(v){ this.brushSettings.size=v; if(this.els.brushSizeLabel) this.els.brushSizeLabel.textContent=String(v); if(this.els.brushSizeRailLabel) this.els.brushSizeRailLabel.textContent=String(v); if(this.els.brushSizeHud) this.els.brushSizeHud.textContent=v+' px'; this.brushes?.set('size',v); if(this.drawing?.brushEngine) this.drawing.brushEngine.set('size',v); }
-    setBrushOpacity(v){ this.brushSettings.opacity=v; if(this.els.brushOpacityLabel) this.els.brushOpacityLabel.textContent=Math.round(v*100)+'%'; this.brushes?.set('opacity',v); if(this.drawing?.brushEngine) this.drawing.brushEngine.set('opacity',v); }
-    makeLayerThumb(l){
-      const c=U.makeCanvas(96,64); const ctx=c.getContext('2d');
-      ctx.fillStyle='#f3f3f3'; ctx.fillRect(0,0,96,64);
-      ctx.drawImage(l.canvas,0,0,96,64);
-      return c;
+    async deleteProject(id) {
+      if (!confirm('Excluir este projeto?')) return;
+      await ASP.DB.deleteProject(id);
+      await this.renderProjects();
+      this.toast('Projeto exclu?do.');
     }
 
-    bindLayers() {
-      byId('btnAddLayer').addEventListener('click', async () => { await ASP.History.push('Camada'); ASP.layers.add(this.project); this.renderLayers(); this.drawing.render(); this.markDirty(); });
-      byId('btnDeleteLayer').addEventListener('click', async () => { await ASP.History.push('Excluir camada'); if(ASP.layers.delete(this.project)){ this.renderLayers(); this.drawing.render(); this.markDirty(); } });
-      byId('btnDuplicateLayer').addEventListener('click', async () => { await ASP.History.push('Duplicar camada'); ASP.layers.duplicate(this.project); this.renderLayers(); this.drawing.render(); this.markDirty(); });
-      byId('btnMergeLayer').addEventListener('click', async () => { await ASP.History.push('Mesclar'); if(ASP.layers.mergeDown(this.project)){ this.renderLayers(); this.drawing.render(); this.markDirty(); } });
-      byId('btnAddMask').addEventListener('click', ()=>{ U.toast('M?scara/clipping: base preparada (expans?vel).'); });
-      byId('btnClearLayer').addEventListener('click', async () => { await ASP.History.push('Limpar camada'); if(ASP.layers.clear(this.project)){ this.drawing.render(); this.markDirty(); } });
-      byId('layerBlendMode').addEventListener('change', (e)=>{ const l=ASP.layers.getActive(this.project); if(!l) return; l.blend=e.target.value; this.drawing.render(); this.markDirty(); });
-      byId('layerOpacity').addEventListener('input', (e)=>{ const l=ASP.layers.getActive(this.project); if(!l) return; l.opacity=Number(e.target.value)/100; byId('layerOpacityVal').textContent=e.target.value+'%'; this.drawing.render(); });
-      byId('layerOpacity').addEventListener('change', ()=> this.markDirty());
-      byId('layerFilter').addEventListener('input', ()=> this.renderLayers());
-    }
-    syncLayerControls(){
-      const l = ASP.layers.getActive(this.project); if(!l) return;
-      byId('layerBlendMode').value = l.blend || 'source-over';
-      byId('layerOpacity').value = Math.round((l.opacity??1)*100);
-      byId('layerOpacityVal').textContent = Math.round((l.opacity??1)*100)+'%';
-    }
-    bindTopbar(){
-      byId('btnBackGallery').addEventListener('click', async ()=>{ await this.saveNow(true); this.showGallery(); });
-      byId('toolSelect').addEventListener('change', (e)=> this.setTool(e.target.value));
-      byId('btnUndo').addEventListener('click', ()=> this.undo());
-      byId('btnRedo').addEventListener('click', ()=> this.redo());
-      byId('btnZoomOut').addEventListener('click', ()=> this.drawing.zoomBy(0.9));
-      byId('btnZoomIn').addEventListener('click', ()=> this.drawing.zoomBy(1.1));
-      byId('btnFlipH').addEventListener('click', ()=> this.flip('h'));
-      byId('btnFlipV').addEventListener('click', ()=> this.flip('v'));
-      byId('btnSymmetry').addEventListener('click', ()=>{ this.drawing.symmetry.enabled=!this.drawing.symmetry.enabled; byId('btnSymmetry').classList.toggle('active', this.drawing.symmetry.enabled); this.drawing.renderOverlay(); U.toast(this.drawing.symmetry.enabled?'Simetria ligada':'Simetria desligada'); });
-      byId('btnToggleTimeline').addEventListener('click', ()=> this.toggleTimeline());
-      byId('btnExportQuick').addEventListener('click', ()=> this.exportImage());
-      byId('btnSaveProject').addEventListener('click', ()=> this.saveNow(true));
-    }
-    async flip(dir){
-      const l=ASP.layers.getActive(this.project); if(!l||l.locked) return;
-      await ASP.History.push('Espelhar');
-      const copy=U.cloneCanvas(l.canvas); l.ctx.save(); l.ctx.setTransform(1,0,0,1,0,0); l.ctx.clearRect(0,0,l.canvas.width,l.canvas.height);
-      if(dir==='h'){ l.ctx.translate(l.canvas.width,0); l.ctx.scale(-1,1); } else { l.ctx.translate(0,l.canvas.height); l.ctx.scale(1,-1); }
-      l.ctx.drawImage(copy,0,0); l.ctx.restore();
-      this.drawing.render(); this.renderLayers(); this.markDirty();
-    }
-    bindMenus(){
-      $$('.menu-btn').forEach(btn => btn.addEventListener('click', (e)=>{
-        e.stopPropagation();
-        const menu = btn.closest('.menu');
-        const wasOpen = menu.classList.contains('open');
-        $$('.menu').forEach(m=>m.classList.remove('open'));
-        menu.classList.toggle('open', !wasOpen);
-      }));
-      document.addEventListener('click', ()=> $$('.menu').forEach(m=>m.classList.remove('open')));
-      $$('.menu-dropdown [data-action]').forEach(item => item.addEventListener('click', async ()=>{
-        $$('.menu').forEach(m=>m.classList.remove('open'));
-        await this.handleAction(item.dataset.action);
-      }));
-    }
-    bindGlobal(){
-      window.addEventListener('resize', ()=>{ this.drawing.resizeCanvasToDisplay(); this.drawing.fitToView(); this.syncUI(); });
-      window.addEventListener('beforeunload', (e)=>{ if(this.dirty){ this.saveNow(false); e.preventDefault(); e.returnValue=''; } });
-      document.addEventListener('keydown', (e)=> this.handleKey(e));
-      byId('topbarMore').addEventListener('click', (e)=>{ e.stopPropagation(); /* reserved */ });
-      // overlay tool pointer dispatch
-      const ov = byId('overlayCanvas');
-      ov.addEventListener('pointerdown', (e)=>{ if(!this.project) return; this.setStatus('Desenhando...'); if(this.drawing.tool==='eyedropper'){ const p=this.drawing.eventToCanvas(e); this.drawing.pickColor(p.x,p.y); return; } this.drawing.beginStroke(e); });
-      ov.addEventListener('pointermove', (e)=>{ if(!this.project) return; this.drawing.moveStroke(e); });
-      const end = (e)=>{ if(!this.project) return; this.drawing.endStroke(e); this.setStatus('Pronto'); this.syncUI(); };
-      ov.addEventListener('pointerup', end); ov.addEventListener('pointercancel', end); ov.addEventListener('pointerleave', (e)=>{ if(this.drawing.drawing) end(e); });
-      ov.addEventListener('dblclick', ()=> this.drawing.resetView());
-      // wheel zoom
-      ov.addEventListener('wheel', (e)=>{ e.preventDefault(); const factor = e.deltaY < 0 ? 1.1 : 0.9; this.drawing.zoomBy(factor); this.syncUI(); }, {passive:false});
-      byId('btnCenterView').addEventListener('click', ()=> { this.drawing.resetView(); this.syncUI(); });
-    }
-    handleKey(e){
-      const tag = (document.activeElement?.tagName||'').toLowerCase();
-      if (['input','textarea','select'].includes(tag)) return;
-      const ctrl = e.ctrlKey || e.metaKey;
-      if (ctrl && e.key.toLowerCase()==='z' && !e.shiftKey){ e.preventDefault(); this.undo(); return; }
-      if (ctrl && (e.key.toLowerCase()==='y' || (e.key.toLowerCase()==='z' && e.shiftKey))){ e.preventDefault(); this.redo(); return; }
-      if (ctrl && e.key.toLowerCase()==='s'){ e.preventDefault(); this.saveNow(true); return; }
-      if (ctrl && e.key.toLowerCase()==='e'){ e.preventDefault(); this.exportImage(); return; }
-      if (ctrl && e.key.toLowerCase()==='n'){ e.preventDefault(); this.openNewProject(); return; }
-      if (ctrl && e.key.toLowerCase()==='o'){ e.preventDefault(); byId('galleryImport').click(); return; }
-      if (ctrl && e.key==='0'){ e.preventDefault(); this.drawing.resetView(); this.syncUI(); return; }
-      if (ctrl && (e.key==='=' || e.key==='+')){ e.preventDefault(); this.drawing.zoomBy(1.1); this.syncUI(); return; }
-      if (ctrl && e.key==='-'){ e.preventDefault(); this.drawing.zoomBy(0.9); this.syncUI(); return; }
-      if (e.key==='['){ this.brush.size=Math.max(1,this.brush.size-2); this.syncBrushUI(); this.drawing.overlay.style.cursor = this.drawing.tool==='eyedropper'?'crosshair':(this.drawing.tool==='hand'?'grab':'crosshair'); }
-      if (e.key===']'){ this.brush.size=Math.min(300,this.brush.size+2); this.syncBrushUI(); this.drawing.overlay.style.cursor = this.drawing.tool==='eyedropper'?'crosshair':(this.drawing.tool==='hand'?'grab':'crosshair'); }
-      const map={b:'brush',e:'eraser',v:'move',g:'fill',i:'eyedropper',l:'line',r:'rect',o:'ellipse',s:'select'};
-      const k=e.key.toLowerCase(); if(map[k] && !ctrl){ this.setTool(map[k]); }
-    }
-    async handleAction(action){
-      const p=this.project; if(!p) return;
-      switch(action){
-        case 'new-project': this.openNewProject(); break;
-        case 'open-gallery': await this.saveNow(true); this.showGallery(); break;
-        case 'import-image': byId('galleryImport').click(); break;
-        case 'save-project': await this.saveNow(true); break;
-        case 'export-png': this.exportImage('png'); break;
-        case 'export-jpg': this.exportImage('jpg'); break;
-        case 'export-webp': this.exportImage('webp'); break;
-        case 'export-gif': this.exportGIF(); break;
-        case 'export-mp4': this.exportVideo(); break;
-        case 'undo': this.undo(); break;
-        case 'redo': this.redo(); break;
-        case 'resize-canvas': this.openCanvasSettings(); break;
-        case 'clear-layer': byId('btnClearLayer').click(); break;
-        case 'flip-h': this.flip('h'); break;
-        case 'flip-v': this.flip('v'); break;
-        case 'zoom-in': this.drawing.zoomBy(1.1); this.syncUI(); break;
-        case 'zoom-out': this.drawing.zoomBy(0.9); this.syncUI(); break;
-        case 'zoom-fit': this.drawing.resetView(); this.syncUI(); break;
-        case 'toggle-grid': this.drawing.showGrid=!this.drawing.showGrid; byId('toggleGrid').checked=this.drawing.showGrid; this.drawing.renderOverlay(); break;
-        case 'toggle-symmetry': byId('btnSymmetry').click(); break;
-        case 'add-layer': byId('btnAddLayer').click(); break;
-        case 'duplicate-layer': byId('btnDuplicateLayer').click(); break;
-        case 'delete-layer': byId('btnDeleteLayer').click(); break;
-        case 'merge-layer': byId('btnMergeLayer').click(); break;
-        case 'brush-pencil': this.selectBrushByName('L?pis HB'); break;
-        case 'brush-ink': this.selectBrushByName('Tinta'); break;
-        case 'brush-marker': this.selectBrushByName('Marcador'); break;
-        case 'brush-airbrush': this.selectBrushByName('Aer?grafo'); break;
-        case 'brush-watercolor': this.selectBrushByName('Aquarela'); break;
-        case 'brush-oil': this.selectBrushByName('?leo'); break;
-        case 'brush-hair': this.selectBrushByName('Cabelo'); break;
-        case 'toggle-timeline': this.toggleTimeline(); break;
-        case 'add-frame': this.animAddFrame(); break;
-        case 'duplicate-frame': this.animDuplicateFrame(); break;
-        case 'delete-frame': this.animDeleteFrame(); break;
-        case 'play-animation': this.animPlay(); break;
-        case 'shortcuts': this.showShortcuts(); break;
-        case 'about': alert('ArtStudio Pro\\nEst?dio de desenho digital web.\\nArquitetura modular preparada para empacotamento Android (Capacitor/WebView).'); break;
-      }
-    }
-    selectBrushByName(name){ const b=this.brushes.brushes.find(x=>x.name===name); if(b){ this.brushes.setActive(b.id); this.renderBrushes(byId('brushCategory').value); this.syncBrushUI(); this.setTool('brush'); } }
-
-    toggleTimeline(force){
-      const show = typeof force==='boolean' ? force : byId('timelinePanel').classList.contains('hidden');
-      byId('timelinePanel').classList.toggle('hidden', !show);
-      if(show) this.renderTimeline();
-    }
-    bindAnimation(){
-      byId('btnAddFrame').addEventListener('click', ()=> this.animAddFrame());
-      byId('btnDuplicateFrame').addEventListener('click', ()=> this.animDuplicateFrame());
-      byId('btnDeleteFrame').addEventListener('click', ()=> this.animDeleteFrame());
-      byId('btnPlayAnim').addEventListener('click', ()=> this.animPlay());
-      byId('btnStopAnim').addEventListener('click', ()=> this.animStop());
-      byId('fpsInput').addEventListener('change', (e)=>{ this.project.fps = U.clamp(Number(e.target.value)||12,1,60); e.target.value=this.project.fps; this.anim.fps=this.project.fps; this.markDirty(); });
-      byId('onionSkinToggle').addEventListener('change', (e)=>{ this.project.onionSkin=!!e.target.checked; this.anim.onionSkin=this.project.onionSkin; this.drawing.render(); });
-    }
-    renderTimeline(){
-      if(!this.project) return;
-      byId('fpsInput').value = this.project.fps || 12;
-      byId('onionSkinToggle').checked = !!this.project.onionSkin;
-      const strip = byId('framesStrip'); strip.innerHTML='';
-      this.project.frames.forEach((frame, idx)=>{
-        const el=document.createElement('div'); el.className='frame-card'+(idx===this.project.currentFrame?' active':'');
-        // build thumbnail from frame snapshot
-        const c=U.makeCanvas(this.project.width,this.project.height); const ctx=c.getContext('2d');
-        ctx.fillStyle=this.project.background||'#ffffff'; ctx.fillRect(0,0,c.width,c.height);
-        frame.layers.forEach(l=>{ if(!l.visible) return; const img=new Image(); img.src=l.dataURL; /* sync draw not guaranteed; fallback */ ctx.save(); ctx.globalAlpha=l.opacity??1; ctx.globalCompositeOperation=l.blend||'source-over'; try{ ctx.drawImage(img,0,0);}catch{} ctx.restore(); });
-        el.innerHTML = `<div class="frame-thumb"><canvas width="${this.project.width}" height="${this.project.height}"></canvas></div><div class="frame-num">${idx+1}</div>`;
-        // draw after images load
-        const thumbCanvas = el.querySelector('canvas'); const tctx=thumbCanvas.getContext('2d');
-        tctx.fillStyle=this.project.background||'#ffffff'; tctx.fillRect(0,0,thumbCanvas.width,thumbCanvas.height);
-        let pending=0; frame.layers.forEach(l=>{ if(!l.visible) return; pending++; const img=new Image(); img.onload=()=>{ tctx.save(); tctx.globalAlpha=l.opacity??1; tctx.globalCompositeOperation=l.blend||'source-over'; tctx.drawImage(img,0,0); tctx.restore(); }; img.src=l.dataURL; });
-        el.addEventListener('click', ()=> this.animGoTo(idx));
-        strip.appendChild(el);
-      });
-    }
-    animAddFrame(){ if(!this.project) return; ASP.anim.addFrame(this.project); this.renderTimeline(); this.drawing.render(); this.markDirty(); }
-    animDuplicateFrame(){ if(!this.project) return; ASP.anim.duplicateFrame(this.project); this.renderTimeline(); this.drawing.render(); this.markDirty(); }
-    animDeleteFrame(){ if(!this.project) return; if(!ASP.anim.deleteFrame(this.project)) { U.toast('Mantenha ao menos 1 frame.'); return; } this.renderTimeline(); this.drawing.render(); this.renderLayers(); this.markDirty(); }
-    animGoTo(i){ if(!this.project) return; ASP.anim.goToFrame(this.project,i); this.drawing.setProject(this.project); this.renderLayers(); this.renderTimeline(); this.drawing.render(); this.syncUI(); }
-    animPlay(){
-      if(!this.project) return;
-      if(this.anim.playing){ this.anim.pause(); byId('btnPlayAnim').textContent='? Reproduzir'; return; }
-      byId('btnPlayAnim').textContent='? Pausar';
-      this.anim.play(this.project, ()=>{ this.drawing.setProject(this.project); this.renderLayers(); this.renderTimeline(); this.drawing.render(); this.syncUI(); });
-    }
-    animStop(){ this.anim.stop(); byId('btnPlayAnim').textContent='? Reproduzir'; if(this.project){ this.anim.goToFrame(this.project,0); this.drawing.setProject(this.project); this.renderLayers(); this.renderTimeline(); this.drawing.render(); this.syncUI(); } }
-
-    showShortcuts(){
-      const body = byId('modalShortcutsBody');
-      body.innerHTML = `
-        <div class="help-grid">
-          <div><span class="kbd">B</span> Pincel</div><div><span class="kbd">E</span> Borracha</div>
-          <div><span class="kbd">V</span> Mover</div><div><span class="kbd">G</span> Preencher</div>
-          <div><span class="kbd">I</span> Conta-gotas</div><div><span class="kbd">S</span> Sele??o</div>
-          <div><span class="kbd">R</span> Ret?ngulo</div><div><span class="kbd">O</span> Elipse</div>
-          <div><span class="kbd">L</span> Linha</div><div><span class="kbd">[</span>/<span class="kbd">]</span> Tamanho</div>
-          <div><span class="kbd">Ctrl+Z</span> Desfazer</div><div><span class="kbd">Ctrl+Y</span> Refazer</div>
-          <div><span class="kbd">Ctrl+S</span> Salvar</div><div><span class="kbd">Ctrl+E</span> Exportar PNG</div>
-          <div><span class="kbd">Ctrl+0</span> Ajustar tela</div><div><span class="kbd">Ctrl++/-</span> Zoom</div>
-          <div><span class="kbd">Space+Arrastar</span> Mover canvas</div><div><span class="kbd">Duplo clique</span> Resetar vis?o</div>
-        </div>`;
-      this.openModal('modalShortcuts');
-    }
-
-    exportImage(format=null){
-      if(!this.project) return;
-      format = format || byId('exportFormat').value || 'png';
-      const transparent = byId('exportTransparent').checked;
-      const scale = Number(byId('exportScale').value || 1);
-      const bg = (format==='jpg') ? (this.project.background||'#ffffff') : (transparent ? null : (this.project.background||'#ffffff'));
-      const canvas = this.drawing.flatten(scale, bg);
-      let mime='image/png', ext='png', quality=0.92;
-      if(format==='jpg'){ mime='image/jpeg'; ext='jpg'; }
-      if(format==='webp'){ mime='image/webp'; ext='webp'; }
-      canvas.toBlob((blob)=>{ if(!blob) return; U.downloadBlob(blob, `${(this.project.name||'arte')}.${ext}`); U.toast(`Exportado ${ext.toUpperCase()}.`); }, mime, quality);
-    }
-    async exportGIF(){
-      if(!this.project) return;
-      U.toast('Gerando GIF...');
-      try{
-        const blob = await ASP.anim.exportGIF(this.project, {fps:this.project.fps||12, scale: Number(byId('exportScale').value||1)});
-        U.downloadBlob(blob, `${(this.project.name||'animacao')}.gif`);
-        U.toast('GIF exportado.');
-      }catch(err){ console.error(err); U.toast('Falha ao exportar GIF.'); }
-    }
-    async exportVideo(){
-      if(!this.project) return;
-      U.toast('Gerando WebM...');
-      try{
-        const blob = await ASP.anim.exportWebM(this.project, {fps:this.project.fps||12, scale: Number(byId('exportScale').value||1)});
-        U.downloadBlob(blob, `${(this.project.name||'animacao')}.webm`);
-        U.toast('V?deo WebM exportado.');
-      }catch(err){ console.error(err); alert('Exporta??o de v?deo n?o suportada neste navegador. Use GIF/PNG.'); }
-    }
-
-    async bindGallery(){
-      this.refreshGallery();
-      const newBtn = byId('btnNewArtwork');
-      const newBtn2 = byId('btnNewArtwork2');
-      const openNew = ()=> this.openNewProject();
-      newBtn.addEventListener('click', openNew); newBtn2.addEventListener('click', openNew);
-      byId('newProjectCancel').addEventListener('click', ()=> this.closeModal('modalNewProject'));
-      byId('newProjectCreate').addEventListener('click', ()=> this.createProjectFromModal());
-      // presets
-      $$('.preset').forEach(p=>p.addEventListener('click',()=>{
-        $$('.preset').forEach(x=>x.classList.remove('active')); p.classList.add('active');
-        byId('newWidth').value=p.dataset.w; byId('newHeight').value=p.dataset.h;
-      }));
-      // gallery actions
-      byId('galleryImport').addEventListener('change', async (e)=>{
-        const f=e.target.files?.[0]; if(!f) return;
-        const p = await ASP.db.createProjectFromImage(f);
-        this.project = ASP.normalizeProject(p);
-        ASP.History.reset(this.project);
-        this.showEditor();
-        U.toast('Imagem importada.');
-        e.target.value='';
-      });
-      byId('btnImportImage').addEventListener('click', ()=> byId('galleryImport').click());
-      byId('btnImportProject').addEventListener('click', ()=> byId('galleryImportProject').click());
-      byId('galleryImportProject').addEventListener('change', async (e)=>{
-        const f=e.target.files?.[0]; if(!f) return;
-        try{
-          const text = await f.text();
-          const data = JSON.parse(text);
-          const p = await ASP.db.importProjectObject(data);
-          this.project = ASP.normalizeProject(p);
-          ASP.History.reset(this.project);
-          this.showEditor();
-          U.toast('Projeto importado.');
-        }catch(err){ console.error(err); alert('Arquivo de projeto inv?lido.'); }
-        e.target.value='';
-      });
-      byId('gallerySearch').addEventListener('input', ()=> this.refreshGallery());
-      byId('gallerySort').addEventListener('change', ()=> this.refreshGallery());
-      byId('btnOpenGalleryFolder').addEventListener('click', ()=> this.refreshGallery());
-      byId('btnExportProjectFile').addEventListener('click', ()=> this.exportProjectFile());
-      byId('btnImportProjectFile').addEventListener('click', ()=> byId('galleryImportProject').click());
-      byId('btnDuplicateProject').addEventListener('click', async ()=>{ if(!this.project) return; const p=await ASP.db.duplicateProject(this.project.id); if(p){ U.toast('Projeto duplicado.'); await this.refreshGallery(); } });
-      // modal close
-      $$('.modal-close, [data-close-modal]').forEach(btn=>btn.addEventListener('click', ()=>{
-        const id = btn.dataset.closeModal || btn.closest('.modal')?.id; if(id) this.closeModal(id);
-      }));
-      $$('.modal-backdrop').forEach(b=>b.addEventListener('click', ()=>{ const id=b.closest('.modal')?.id; if(id) this.closeModal(id); }));
-    }
-    async saveProjectNow(){
-      if(!this.project) return;
-      this.project.updatedAt = Date.now();
-      this.project.thumb = await this.makeThumb?.() || this.project.thumb;
-      await ASP.db.putProject(this.project);
-      this.setStatus('Projeto salvo');
-      await this.refreshGallery?.();
-    }
-    async exportProjectFile(){
-      if(!this.project) return;
-      await this.saveNow(false);
-      const data = await ASP.db.exportProjectObject(this.project);
-      const blob = new Blob([JSON.stringify(data)], {type:'application/json'});
-      U.downloadBlob(blob, `${(this.project.name||'projeto')}.artstudio.json`);
-      U.toast('Projeto .artstudio.json exportado.');
-    }
-    bindEvents(){
-      // top bar
-      this.els.btnBackGallery?.addEventListener('click', ()=> this.showGallery());
-      this.els.btnSave?.addEventListener('click', ()=> this.saveProjectNow());
-      this.els.btnUndo?.addEventListener('click', ()=> this.drawing?.undo());
-      this.els.btnRedo?.addEventListener('click', ()=> this.drawing?.redo());
-      this.els.btnClear?.addEventListener('click', ()=> { if(confirm('Limpar camada ativa?')){ this.drawing?.clearActiveLayer(true); this.renderLayers(); this.refreshCanvas(); }});
-      this.els.btnExportPNG?.addEventListener('click', ()=> ASP.Export.exportPNG(this.project,'png',1));
-      this.els.btnExportJPG?.addEventListener('click', ()=> ASP.Export.exportPNG(this.project,'jpeg',0.92));
-      this.els.btnExportWEBP?.addEventListener('click', ()=> ASP.Export.exportPNG(this.project,'webp',0.92));
-      this.els.btnExportProject?.addEventListener('click', ()=> this.exportProjectFile());
-      this.els.btnExportGIF?.addEventListener('click', ()=> this.exportGIF());
-      // size/opacity sliders
-      this.els.brushSize?.addEventListener('input', e=>{ this.setBrushSize(+e.target.value); });
-      this.els.brushOpacity?.addEventListener('input', e=>{ this.setBrushOpacity(+e.target.value); });
-      // symmetry/clear/timeline
-      this.els.btnSymmetry?.addEventListener('click', ()=>{ this.symmetry=!this.symmetry; this.els.btnSymmetry.classList.toggle('active',this.symmetry); if(this.drawing) this.drawing.symmetry=this.symmetry; });
-      this.els.btnOnion?.addEventListener('click', ()=>{ this.animation.onion=!this.animation.onion; this.els.btnOnion.classList.toggle('active',this.animation.onion); this.refreshCanvas(); });
-      this.els.btnPlayAnim?.addEventListener('click', ()=> this.animation.togglePlay());
-      this.els.btnPrevFrame?.addEventListener('click', ()=> this.animation.prev());
-      this.els.btnNextFrame?.addEventListener('click', ()=> this.animation.next());
-      // project modal create handled in bindModal? add safe binds
-      this.els.newProjectCreate?.addEventListener('click', ()=> this.createProjectFromModal());
-      this.els.newProjectCancel?.addEventListener('click', ()=> this.closeModal('modalNewProject'));
-      this.els.btnNewProject2?.addEventListener('click', ()=> this.openNewProject());
-      this.els.importImageInput?.addEventListener('change', async (e)=>{
-        const f=e.target.files?.[0]; if(!f) return;
-        if(!this.project){
-          await this.createProjectFromImageFile(f);
-        } else {
-          await this.importImageToLayer(f);
-        }
-        e.target.value='';
-      });
-      this.els.btnImportImage?.addEventListener('click', ()=> this.els.importImageInput?.click());
-      // layer buttons
-      this.els.btnAddLayer?.addEventListener('click', ()=>{ this.drawing?.addLayer(); this.renderLayers(); this.refreshCanvas(); this.markDirty(); });
-      this.els.btnDeleteLayer?.addEventListener('click', ()=>{ this.drawing?.deleteActiveLayer(); this.renderLayers(); this.refreshCanvas(); this.markDirty(); });
-      this.els.btnDuplicateLayer?.addEventListener('click', ()=>{ this.drawing?.duplicateActiveLayer(); this.renderLayers(); this.refreshCanvas(); this.markDirty(); });
-      this.els.btnMergeDown?.addEventListener('click', ()=>{ this.drawing?.mergeDown(); this.renderLayers(); this.refreshCanvas(); this.markDirty(); });
-      this.els.btnClearLayer?.addEventListener('click', ()=>{ this.drawing?.clearActiveLayer(true); this.renderLayers(); this.refreshCanvas(); this.markDirty(); });
-      this.els.btnAddGroup?.addEventListener('click', ()=>{ U.toast('Grupos: base pronta (organiza??o visual na pr?xima itera??o).'); });
-      // view buttons
-      this.els.btnFit?.addEventListener('click', ()=> this.drawing?.fitToScreen());
-      this.els.btnResetView?.addEventListener('click', ()=> { if(this.drawing){ this.drawing.zoom=1; this.drawing.rotation=0; this.drawing.pan={x:0,y:0}; this.drawing.applyViewTransform(); this.syncViewUI(); }});
-      // color picker bind safe
-      this.bindColorPicker?.();
-      this.bindTopMenus?.();
-      this.bindGallery?.();
-      this.bindCanvasPointer?.();
-      this.bindKeyboard?.();
-    }
-
-    async renameProject(id){
-      const p = await ASP.db.getProject(id); if(!p) return;
-      const name = prompt('Novo nome do projeto:', p.name||'Projeto'); if(!name) return;
-      p.name = name; p.updatedAt = Date.now(); await ASP.db.putProject(p); await this.renderProjects();
-      if(this.project && this.project.id===id){ this.project.name=name; const el=this.$('#projectNameTop'); if(el) el.textContent=name; document.title=name+' - ArtStudio Pro'; }
-      U.toast('Projeto renomeado.');
-    }
-    async autoSaveThumbnail(silent=false){
-      try{
-        if(!this.project) return;
-        const c = ASP.layers.flattenForExport(this.project);
-        this.project.thumbnail = U.makeThumbnail(c, 640, 480);
-        this.project.updatedAt = Date.now();
-        await ASP.db.putProject(this.project);
-        if(!silent) {}
-      }catch(e){ if(!silent) console.warn(e); }
-    }
-    exportJPG(){ return ASP.Export.exportImage('jpg'); }
-    exportWEBP(){ return ASP.Export.exportImage('webp'); }
-    exportMP4(){ return ASP.Export.exportMP4(); }
-
-
-    // ---- compatibility / missing methods ----
-    toast(msg){ try{ console.log('[ArtStudio Pro]',msg); const t=this.$('toast'); if(t){ t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1600);} else { const bar=this.$('statusLeft')||this.$('statusBar'); if(bar){ bar.textContent=msg; } } }catch(e){} }
-    bindModals(){
-      document.querySelectorAll('[data-close-modal]').forEach(btn=>btn.addEventListener('click', ()=> this.closeModal(btn.dataset.closeModal)));
-      document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',(e)=>{ if(e.target===m) m.classList.remove('open'); }));
-      this.$('btnNewProject')?.addEventListener('click', ()=>this.openNewProject());
-      this.$('btnCreateProject')?.addEventListener('click', ()=>this.createProjectFromModal());
-      this.$('btnCancelNewProject')?.addEventListener('click', ()=>this.closeModal('newProjectModal'));
-      this.$('btnCreateCanvas')?.addEventListener('click', ()=>this.createCanvasFromModal());
-      this.$('btnCancelCanvas')?.addEventListener('click', ()=>this.closeModal('newCanvasModal'));
-      this.$('btnOpenResize')?.addEventListener('click', ()=>this.resizeCanvasPrompt());
-      this.$('btnApplyResize')?.addEventListener('click', ()=>{ this.resizeCanvasPrompt(true); });
-      this.$('btnCancelResize')?.addEventListener('click', ()=>this.closeModal('resizeModal'));
-      this.$('btnExportConfirm')?.addEventListener('click', ()=>this.runExport());
-      this.$('btnCancelExport')?.addEventListener('click', ()=>this.closeModal('exportModal'));
-      this.$('btnInsertImage')?.addEventListener('click', ()=>this.$('imageInput')?.click());
-      this.$('imageInput')?.addEventListener('change', (e)=>{ const f=e.target.files?.[0]; if(f) this.importImageToLayer(f); e.target.value=''; });
-      this.$('btnFlipH')?.addEventListener('click', ()=>this.flipCanvas(true,false));
-      this.$('btnFlipV')?.addEventListener('click', ()=>this.flipCanvas(false,true));
-      this.$('btnClearLayerConfirm')?.addEventListener('click', ()=>{ if(confirm('Limpar camada ativa?')){ ASP.layers.clearActive(this.project); this.refreshCanvas(); this.syncUI(); }});
-      this.$('btnFillLayerConfirm')?.addEventListener('click', ()=>{ ASP.layers.fillActive(this.project, this.color?.hex || '#ffffff'); this.refreshCanvas(); this.syncUI(); });
-      // gallery actions
-      this.$('galleryNewBtn')?.addEventListener('click', ()=>this.openNewProject());
-      this.$('galleryNewBtn2')?.addEventListener('click', ()=>this.openNewProject());
-      this.$('galleryImportBtn')?.addEventListener('click', ()=>this.$('projectImportInput')?.click());
-      this.$('projectImportInput')?.addEventListener('change', async (e)=>{ const f=e.target.files?.[0]; if(f){ try{ const p=await ASP.Export.importProjectFile(f); await ASP.db.saveProject(p); await this.refreshGallery(); this.toast('Projeto importado.'); }catch(err){ alert('Falha ao importar: '+(err?.message||err)); } } e.target.value=''; });
-      this.$('gallerySearch')?.addEventListener('input', ()=>this.renderProjects());
-      this.$('gallerySort')?.addEventListener('change', ()=>this.renderProjects());
-      document.querySelectorAll('[data-gallery-filter]').forEach(btn=>btn.addEventListener('click', ()=>{ this.galleryFilter=btn.dataset.galleryFilter; document.querySelectorAll('[data-gallery-filter]').forEach(b=>b.classList.toggle('active', b===btn)); this.renderProjects(); }));
-      this.$('btnBackGallery')?.addEventListener('click', ()=>{ this.saveProjectNow?.(); this.showGallery(); });
-      this.$('btnSaveProject')?.addEventListener('click', ()=>this.saveNow());
-      this.$('btnUndo')?.addEventListener('click', ()=>this.undo());
-      this.$('btnRedo')?.addEventListener('click', ()=>this.redo());
-      this.$('btnExport')?.addEventListener('click', ()=>this.openExportModal());
-      this.$('btnCanvasSettings')?.addEventListener('click', ()=>this.openCanvasSettings());
-      // top menus quick
-      this.$('menuNew')?.addEventListener('click', ()=>this.openNewProject());
-      this.$('menuOpenGallery')?.addEventListener('click', ()=>this.showGallery());
-      this.$('menuSave')?.addEventListener('click', ()=>this.saveNow());
-      this.$('menuExportPng')?.addEventListener('click', ()=>this.exportPNG());
-      this.$('menuExportJpg')?.addEventListener('click', ()=>this.exportJPG());
-      this.$('menuExportWebp')?.addEventListener('click', ()=>this.exportWEBP());
-      this.$('menuExportGif')?.addEventListener('click', ()=>this.exportGIF());
-      this.$('menuExportMp4')?.addEventListener('click', ()=>this.exportMP4());
-      this.$('menuUndo')?.addEventListener('click', ()=>this.undo());
-      this.$('menuRedo')?.addEventListener('click', ()=>this.redo());
-      this.$('menuImportImage')?.addEventListener('click', ()=>this.$('imageInput')?.click());
-      this.$('menuClearLayer')?.addEventListener('click', ()=>{ if(confirm('Limpar camada ativa?')){ ASP.layers.clearActive(this.project); this.refreshCanvas(); }});
-      this.$('menuFillLayer')?.addEventListener('click', ()=>{ ASP.layers.fillActive(this.project, this.color?.hex || '#ffffff'); this.refreshCanvas(); });
-      this.$('menuFlipH')?.addEventListener('click', ()=>this.flipCanvas(true,false));
-      this.$('menuFlipV')?.addEventListener('click', ()=>this.flipCanvas(false,true));
-    }
-    bindTools(){
-      document.querySelectorAll('[data-tool]').forEach(btn=>{
-        btn.addEventListener('click', ()=> this.setTool(btn.dataset.tool));
-      });
-      this.$('brushSize')?.addEventListener('input', (e)=>this.setBrushProp('size', +e.target.value));
-      this.$('brushOpacity')?.addEventListener('input',(e)=>this.setBrushProp('opacity', +e.target.value/100));
-      this.$('brushFlow')?.addEventListener('input',(e)=>this.setBrushProp('flow', +e.target.value/100));
-      this.$('brushStabilizer')?.addEventListener('input',(e)=>this.setBrushProp('stabilization', +e.target.value/100));
-      this.$('brushSpacing')?.addEventListener('input',(e)=>this.setBrushProp('spacing', +e.target.value/100));
-      this.$('brushHardness')?.addEventListener('input',(e)=>this.setBrushProp('hardness', +e.target.value/100));
-      this.$('brushSizeVal') && (this.$('brushSizeVal').textContent = this.brush?.size||8);
-    }
-    bindPanels(){
-      // layer panel actions
-      this.$('btnAddLayer')?.addEventListener('click', ()=>{ ASP.layers.addLayer(this.project); this.renderLayers(); this.refreshCanvas(); });
-      this.$('btnDeleteLayer')?.addEventListener('click', ()=>{ ASP.layers.deleteLayer(this.project, this.project?.activeLayerId); this.renderLayers(); this.refreshCanvas(); });
-      this.$('btnDuplicateLayer')?.addEventListener('click', ()=>{ ASP.layers.duplicateLayer(this.project, this.project?.activeLayerId); this.renderLayers(); this.refreshCanvas(); });
-      this.$('btnMergeDown')?.addEventListener('click', ()=>{ ASP.layers.mergeDown(this.project, this.project?.activeLayerId); this.renderLayers(); this.refreshCanvas(); });
-      this.$('btnClearLayer')?.addEventListener('click', ()=>{ ASP.layers.clearActive(this.project); this.refreshCanvas(); });
-      this.$('layerOpacity')?.addEventListener('input',(e)=>{ const l=ASP.layers.getActive(this.project); if(l){ l.opacity=+e.target.value; this.refreshCanvas(); this.$('layerOpacityVal').textContent=l.opacity+'%'; }});
-      this.$('layerBlend')?.addEventListener('change',(e)=>{ const l=ASP.layers.getActive(this.project); if(l){ l.blend=e.target.value; this.refreshCanvas(); }});
-      // color inputs
-      this.$('colorHex')?.addEventListener('change',(e)=>{ this.color?.setHex?.(e.target.value); this.syncColorUI(); });
-      this.$('btnEyedropper')?.addEventListener('click', ()=> this.setTool('eyedropper'));
-      // animation controls
-      this.$('btnAddFrame')?.addEventListener('click', ()=>{ this.animation?.addFrame?.(this.project); this.refreshAnimationUI(); });
-      this.$('btnDupFrame')?.addEventListener('click', ()=>{ this.animation?.duplicateFrame?.(this.project); this.refreshAnimationUI(); });
-      this.$('btnDeleteFrame')?.addEventListener('click', ()=>{ this.animation?.deleteFrame?.(this.project); this.refreshAnimationUI(); });
-      this.$('btnPlayAnim')?.addEventListener('click', ()=>{ this.animation?.togglePlay?.(this.project, ()=>this.refreshCanvas()); this.refreshAnimationUI(); });
-      this.$('btnOnionSkin')?.addEventListener('click', ()=>{ this.animation.onion=!this.animation.onion; this.$('btnOnionSkin')?.classList.toggle('active', this.animation.onion); this.refreshCanvas(); });
-      this.$('fpsInput')?.addEventListener('change',(e)=>{ if(this.animation) this.animation.fps=Math.max(1,Math.min(60,+e.target.value||12)); });
-    }
-    openModal(id){ const m=this.$(id); if(!m) return; m.classList.remove('hidden'); m.classList.add('open'); m.style.display='flex'; document.body.classList.add('modal-open'); }
-    closeModal(id){ const m=this.$(id); if(!m) return; m.classList.remove('open'); m.classList.add('hidden'); m.style.display='none'; if(!document.querySelector('.modal.open')) document.body.classList.remove('modal-open'); }
-    openNewProject(){ this.openModal('newProjectModal'); }
-    openExportModal(){ this.openModal('exportModal'); }
-    openCanvasSettings(){ const p=this.project; if(!p) return; this.$('resizeWidth') && (this.$('resizeWidth').value=p.width); this.$('resizeHeight') && (this.$('resizeHeight').value=p.height); this.openModal('resizeModal'); }
-    createCanvasFromModal(){ return this.createProjectFromModal(); }
-    async saveNow(){ await this.saveProjectNow?.(); this.toast('Projeto salvo.'); }
-    async saveProject(){ return this.saveProjectNow?.(); }
-    syncUI(){ this.renderLayers(); this.syncBrushUI(); this.syncToolUI(); this.syncColorUI(); this.updateHistoryButtons?.(); this.refreshAnimationUI?.(); }
-    syncBrushUI(){
-      const b=this.brush || (ASP.BrushEngine?.getActive?.()) || {};
-      if(this.$('brushSize')) this.$('brushSize').value=b.size||8;
-      if(this.$('brushSizeVal')) this.$('brushSizeVal').textContent=Math.round(b.size||8);
-      if(this.$('brushOpacity')) this.$('brushOpacity').value=Math.round((b.opacity??1)*100);
-      if(this.$('brushOpacityVal')) this.$('brushOpacityVal').textContent=Math.round((b.opacity??1)*100)+'%';
-      if(this.$('brushFlow')) this.$('brushFlow').value=Math.round((b.flow??1)*100);
-      if(this.$('brushFlowVal')) this.$('brushFlowVal').textContent=Math.round((b.flow??1)*100)+'%';
-      if(this.$('brushStabilizer')) this.$('brushStabilizer').value=Math.round((b.stabilization??0.2)*100);
-      if(this.$('brushStabilizerVal')) this.$('brushStabilizerVal').textContent=Math.round((b.stabilization??0.2)*100)+'%';
-      this.renderBrushes?.();
-    }
-    syncToolUI(){
-      document.querySelectorAll('[data-tool]').forEach(btn=>btn.classList.toggle('active', btn.dataset.tool===this.tool));
-      const label=this.$('currentToolLabel'); if(label) label.textContent=this.tool;
-    }
-    syncColorUI(){
-      const hex=this.color?.hex || '#c46a3a';
-      const p=this.$('colorPreview'); if(p) p.style.background=hex;
-      const hx=this.$('colorHex'); if(hx && hx.value!==hex) hx.value=hex;
-    }
-    filterTools(){}
-    renderBrushes(){
-      const list=this.$('brushList') || this.$('brushLibrary'); if(!list) return;
-      const cats = ASP.BrushEngine?.categories?.() || [];
-      const items = ASP.BrushEngine?.list?.() || [];
-      list.innerHTML='';
-      for(const b of items){
-        const el=document.createElement('button');
-        el.className='brush-item'+(b.id===(this.brush?.id)?' active':'');
-        el.innerHTML=`<span class="brush-icon">🖌</span><span class="brush-name">${b.name}</span><span class="brush-cat">${b.category||''}</span>`;
-        el.addEventListener('click', ()=>{ this.brush=ASP.BrushEngine.setActive(b.id); this.drawing?.setBrush?.(this.brush); this.syncBrushUI(); });
-        list.appendChild(el);
-      }
-    }
-    renderLayers(){
-      const list=this.$('layersList'); if(!list||!this.project) return;
-      list.innerHTML='';
-      const layers=[...(this.project.layers||[])].slice().reverse();
-      for(const layer of layers){
-        const item=document.createElement('div');
-        item.className='layer-item'+(layer.id===this.project.activeLayerId?' active':'');
-        item.innerHTML=`<button class="layer-vis" data-vis>${layer.visible!==false?'👁':'🚫'}</button>
-          <div class="layer-thumb"><canvas width="48" height="36"></canvas></div>
-          <div class="layer-name">${layer.name||'Camada'}</div>
-          <button class="layer-lock" data-lock>${layer.locked?'🔒':'🔓'}</button>`;
-        const thumb=item.querySelector('canvas'); const tctx=thumb.getContext('2d');
-        tctx.fillStyle='#fff'; tctx.fillRect(0,0,thumb.width,thumb.height);
-        if(layer.canvas){ const r=Math.min(thumb.width/layer.canvas.width, thumb.height/layer.canvas.height); const w=layer.canvas.width*r,h=layer.canvas.height*r; tctx.drawImage(layer.canvas,(thumb.width-w)/2,(thumb.height-h)/2,w,h); }
-        item.addEventListener('click',(e)=>{ if(e.target.closest('[data-vis]')||e.target.closest('[data-lock]')) return; this.project.activeLayerId=layer.id; this.renderLayers(); this.syncUI(); });
-        item.querySelector('[data-vis]')?.addEventListener('click',(e)=>{ e.stopPropagation(); layer.visible = layer.visible===false; this.renderLayers(); this.refreshCanvas(); });
-        item.querySelector('[data-lock]')?.addEventListener('click',(e)=>{ e.stopPropagation(); layer.locked=!layer.locked; this.renderLayers(); });
-        list.appendChild(item);
-      }
-      const active=ASP.layers.getActive(this.project);
-      if(active){
-        if(this.$('layerOpacity')){ this.$('layerOpacity').value=active.opacity??100; }
-        if(this.$('layerOpacityVal')){ this.$('layerOpacityVal').textContent=(active.opacity??100)+'%'; }
-        if(this.$('layerBlend')) this.$('layerBlend').value=active.blend||'normal';
-      }
-    }
-    refreshCanvas(){ this.drawing?.requestRender?.(); this.drawing?.render?.(); this.autoSaveThumbnail?.(); }
-    refreshAnimationUI(){ this.animation?.renderUI?.(this.project, this.$('timelineFrames'), (idx)=>{ this.animation?.goToFrame?.(this.project, idx); this.refreshCanvas(); this.renderLayers(); }); if(this.$('fpsInput') && this.animation) this.$('fpsInput').value=this.animation.fps||12; }
-    setTool(tool){ this.tool=tool; this.drawing?.setTool?.(tool); this.syncToolUI(); if(tool==='eyedropper') this.toast('Conta-gotas: clique no canvas.'); }
-    setBrushProp(key, value){ if(!this.brush) this.brush = ASP.BrushEngine?.getActive?.(); if(!this.brush) return; this.brush[key]=value; if(key==='opacity'||key==='flow'||key==='stabilization'||key==='spacing'||key==='hardness'){ /* already normalized */ } this.drawing?.setBrush?.(this.brush); this.syncBrushUI(); }
-    adjustBrushSize(delta){ if(!this.brush) this.brush = ASP.BrushEngine?.getActive?.(); this.brush.size=Math.max(1, Math.min(500,(this.brush.size||8)+delta)); this.drawing?.setBrush?.(this.brush); this.syncBrushUI(); }
-    undo(){ this.history?.undo?.(this.project); this.refreshCanvas(); this.renderLayers(); this.updateHistoryButtons?.(); }
-    redo(){ this.history?.redo?.(this.project); this.refreshCanvas(); this.renderLayers(); this.updateHistoryButtons?.(); }
-    updateHistoryButtons(){ if(this.$('btnUndo')) this.$('btnUndo').disabled = !(this.history?.canUndo?.()); if(this.$('btnRedo')) this.$('btnRedo').disabled = !(this.history?.canRedo?.()); }
-    updateUndoRedoLabels(){ this.updateHistoryButtons(); }
-    flipCanvas(h,v){ const l=ASP.layers.getActive(this.project); if(!l||!l.canvas) return; const c=document.createElement('canvas'); c.width=l.canvas.width; c.height=l.canvas.height; const ctx=c.getContext('2d'); ctx.translate(h?c.width:0, v?c.height:0); ctx.scale(h?-1:1, v?-1:1); ctx.drawImage(l.canvas,0,0); l.ctx.clearRect(0,0,l.canvas.width,l.canvas.height); l.ctx.drawImage(c,0,0); this.refreshCanvas(); this.history?.push?.('Flip', this.project); }
-    importImageToLayer(file){
-      const reader=new FileReader();
-      reader.onload=(ev)=>{
-        const img=new Image();
-        img.onload=()=>{
-          const l=ASP.layers.addLayer(this.project, file.name.replace(/\.[^.]+$/,'')||'Imagem');
-          const ctx=l.ctx; const p=this.project;
-          const r=Math.min(p.width/img.width, p.height/img.height, 1);
-          const w=img.width*r, h=img.height*r;
-          ctx.drawImage(img,(p.width-w)/2,(p.height-h)/2,w,h);
-          this.renderLayers(); this.refreshCanvas(); this.history?.push?.('Importar imagem', this.project);
-        };
-        img.src=ev.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
-    resizeCanvasPrompt(apply=false){
-      const p=this.project; if(!p) return;
-      if(!apply){ this.openCanvasSettings(); return; }
-      const w=Math.max(1, Math.min(8192, parseInt(this.$('resizeWidth')?.value||p.width,10)));
-      const h=Math.max(1, Math.min(8192, parseInt(this.$('resizeHeight')?.value||p.height,10)));
-      for(const l of (p.layers||[])){
-        const c=document.createElement('canvas'); c.width=w; c.height=h; const ctx=c.getContext('2d'); ctx.drawImage(l.canvas,0,0);
-        l.canvas=c; l.ctx=ctx;
-      }
-      p.width=w; p.height=h;
-      this.drawing?.setProject?.(p);
-      this.drawing?.resizeCanvas?.();
-      this.closeModal('resizeModal'); this.refreshCanvas(); this.renderLayers(); this.toast('Canvas redimensionado.');
-    }
-    runExport(){
-      const type=this.$('exportFormat')?.value||'png';
-      if(type==='png') return this.exportPNG();
-      if(type==='jpg') return this.exportJPG();
-      if(type==='webp') return this.exportWEBP();
-      if(type==='gif') return this.exportGIF();
-      if(type==='mp4') return this.exportMP4();
-      if(type==='artstudio') return this.exportProjectFile();
-    }
+  showView(view) {
+    const gal = view === 'gallery';
+    this.els.galleryView?.classList.toggle('active', gal);
+    this.els.galleryView?.classList.toggle('hidden', !gal);
+    this.els.editorView?.classList.toggle('hidden', gal);
+    this.els.editorView?.classList.toggle('active', !gal);
+    document.body.classList.toggle('in-editor', !gal);
   }
 
-  ASP.UI = new UIController();
+  bindTop() {
+    this.els.btnHome?.addEventListener('click', async () => { await this.goHome(); });
+    this.els.btnSave?.addEventListener('click', async () => { await this.saveCurrent(); });
+    this.els.btnUndo?.addEventListener('click', () => { if (this.project) this.history.undo(this.project); });
+    this.els.btnRedo?.addEventListener('click', () => { if (this.project) this.history.redo(this.project); });
+    this.els.btnExport?.addEventListener('click', () => this.openExport());
+    this.els.btnAnimation?.addEventListener('click', () => this.animation?.togglePanel());
+    this.els.btnFullscreen?.addEventListener('click', () => this.toggleFullscreen());
+    this.els.btnGuides?.addEventListener('click', () => this.toggleGuides());
+    this.els.btnSymmetry?.addEventListener('click', () => this.toggleSymmetry());
+  }
 
+  async goHome() {
+    try { if (this.project) await this.saveCurrent(true); } catch (e) { console.warn(e); }
+    this.project = null;
+    this.showView('gallery');
+    await this.renderProjects();
+  }
 
-/* ===== ARTSTUDIO PRO PATCH: gallery + canvas creation + real button wiring ===== */
-(() => {
-  const ASP = window.ASP;
-  const UI = ASP.UI;
-  const U = ASP.Utils;
-  if (!UI) return;
-  const P = UI.prototype;
+  async saveCurrent(silent=false) {
+    if (!this.project) return;
+    this.syncProjectMeta();
+    const thumb = this.getProjectThumbnail(this.project);
+    await ASP.Storage.saveProject(this.project, thumb);
+    this.markClean();
+    if (!silent) this.toast('Projeto salvo.');
+    await this.renderProjects();
+  }
 
-  P.cacheEls = function(){
-    const byId = (id)=>document.getElementById(id);
-    this.els = this.els || {};
-    const map = {
-      galleryView:'galleryView', editorView:'editorView', projectGrid:'projectGrid', galleryEmpty:'galleryEmpty',
-      gallerySearch:'gallerySearch', gallerySort:'gallerySort', galleryViewMode:'galleryViewMode', galleryFilter:'galleryFilter',
-      btnNewProject:'btnNewProject', btnNewFolder:'btnNewFolder', btnImportImage:'btnImportImage', btnImportImageHome:'btnImportImageHome',
-      btnOpenProject:'btnOpenProject', openProjectInput:'openProjectInput', importImageInput:'importImageInput',
-      btnBackGallery:'btnBackGallery', btnSave:'btnSave', btnUndo:'btnUndo', btnRedo:'btnRedo', btnClear:'btnClear',
-      btnExport:'btnExport', btnImportToLayer:'btnImportToLayer', importToLayerInput:'importToLayerInput',
-      btnZoomIn:'btnZoomIn', btnZoomOut:'btnZoomOut', zoomLabel:'zoomLabel', btnFit:'btnFit', btnCenter:'btnCenter',
-      btnResetRotation:'btnResetRotation', btnFlipH:'btnFlipH', btnFlipV:'btnFlipV', btnSymmetry:'btnSymmetry',
-      btnGrid:'btnGrid', btnRulers:'btnRulers', btnFullscreen:'btnFullscreen',
-      projectNameLabel:'projectNameLabel', projectMetaLabel:'projectMetaLabel', cursorPosLabel:'cursorPosLabel', saveStatusLabel:'saveStatusLabel', activeToolLabel:'activeToolLabel',
-      viewport:'viewport', stageWrap:'stageWrap', checkerboard:'checkerboard', drawCanvas:'drawCanvas', overlayCanvas:'overlayCanvas',
-      brushSize:'brushSize', brushSizeVal:'brushSizeVal', brushOpacity:'brushOpacity', brushOpacityVal:'brushOpacityVal',
-      brushHardness:'brushHardness', brushHardnessVal:'brushHardnessVal', brushSpacing:'brushSpacing', brushSpacingVal:'brushSpacingVal',
-      brushFlow:'brushFlow', brushFlowVal:'brushFlowVal', brushStabilizer:'brushStabilizer', brushStabilizerVal:'brushStabilizerVal', brushTexture:'brushTexture',
-      brushCategory:'brushCategory', brushLibrary:'brushLibrary', currentBrushName:'currentBrushName',
-      btnSaveCustomBrush:'btnSaveCustomBrush', btnResetBrush:'btnResetBrush',
-      btnAddLayer:'btnAddLayer', btnDeleteLayer:'btnDeleteLayer', btnDuplicateLayer:'btnDuplicateLayer', btnMergeDown:'btnMergeDown', btnClearLayer:'btnClearLayer',
-      layerBlendMode:'layerBlendMode', layerOpacity:'layerOpacity', layerOpacityVal:'layerOpacityVal', layersList:'layersList',
-      btnPlayAnim:'btnPlayAnim', btnAddFrame:'btnAddFrame', btnDuplicateFrame:'btnDuplicateFrame', btnDeleteFrame:'btnDeleteFrame',
-      btnOnionSkin:'btnOnionSkin', fpsInput:'fpsInput', timelineFrames:'timelineFrames', btnExportGIF:'btnExportGIF', btnExportSequence:'btnExportSequence',
-      recentColors:'recentColors', paletteRow:'paletteRow', btnAddPaletteColor:'btnAddPaletteColor', btnEyedropper:'btnEyedropper',
-      statusTool:'statusTool', statusSize:'statusSize', statusZoom:'statusZoom', statusSaved:'statusSaved',
-      newProjectModal:'newProjectModal', exportModal:'exportModal', resizeModal:'resizeModal',
-      btnCreateProject:'btnCreateProject', btnCancelCreate:'btnCancelCreate',
-      presetGrid:'presetGrid', presetCanvasTitle:'presetCanvasTitle', presetCanvasMeta:'presetCanvasMeta',
-      newProjectName:'newProjectName', newWidth:'newWidth', newHeight:'newHeight', newDPI:'newDPI', newBg:'newBg', newBgCustom:'newBgCustom', newBgCustomWrap:'newBgCustomWrap',
-      cpPreviewFrame:'cpPreviewFrame', cpPreview:'cpPreview', cpPreviewDim:'cpPreviewDim', cpPreviewDpi:'cpPreviewDpi',
-      exportFormat:'exportFormat', exportScale:'exportScale', exportBg:'exportBg', exportTransparentWrap:'exportTransparentWrap', btnDoExport:'btnDoExport',
-      resizeWidth:'resizeWidth', resizeHeight:'resizeHeight', btnApplyResize:'btnApplyResize', btnCancelResize:'btnCancelResize',
-      btnToolMenu:'btnToolMenu', btnFileMenu:'btnFileMenu', toolMenu:'toolMenu', fileMenu:'fileMenu',
-      canvasContextMenu:'canvasContextMenu', layerContextMenu:'layerContextMenu'
-    };
-    for(const [k,id] of Object.entries(map)) this.els[k]=byId(id);
-    // keep legacy names used elsewhere
-    this.els.canvas = this.els.drawCanvas;
-    this.els.canvasWrap = this.els.stageWrap;
-    this.els.canvasArea = this.els.viewport;
-  };
+  syncProjectMeta() {
+    if (!this.project) return;
+    const name = (this.els.projectName?.value || '').trim() || 'Sem t?tulo';
+    this.project.name = name;
+    this.project.modified = U.now();
+    if (this.els.projectName) this.els.projectName.value = name;
+  }
 
-  P.showGallery = function(){
-    this.view='gallery';
-    this.els.galleryView?.classList.remove('hidden');
-    this.els.editorView?.classList.add('hidden');
-    document.body.classList.remove('editor-mode');
-  };
-  P.showEditor = function(){
-    this.view='editor';
-    this.els.galleryView?.classList.add('hidden');
-    this.els.editorView?.classList.remove('hidden');
-    document.body.classList.add('editor-mode');
-    setTimeout(()=>this.drawing?.resizeToViewport(), 30);
-  };
+  getProjectThumbnail(project) {
+    try {
+      const p = project || this.project;
+      if (!p) return null;
+      const src = p._compositeCanvas || this.renderer?.compositeCanvas || p.layers?.[p.activeLayerIndex]?.canvas;
+      if (!src) return null;
+      const max = 420;
+      const scale = Math.min(1, max / Math.max(src.width, src.height));
+      const w = Math.max(1, Math.round(src.width * scale));
+      const h = Math.max(1, Math.round(src.height * scale));
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#1a1b1f';
+      ctx.fillRect(0,0,w,h);
+      ctx.drawImage(src, 0, 0, w, h);
+      return c.toDataURL('image/jpeg', 0.82);
+    } catch (e) { return null; }
+  }
 
-  P.toast = function(msg){
-    let t=document.getElementById('aspToast');
-    if(!t){ t=document.createElement('div'); t.id='aspToast'; t.style.cssText='position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d232b;color:#eef2f8;padding:10px 14px;border:1px solid #3a4452;border-radius:10px;z-index:9999;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;font:13px/1.3 sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35)'; document.body.appendChild(t); }
-    t.textContent=msg; t.style.opacity='1'; t.style.transform='translateX(-50%) translateY(-4px)';
-    clearTimeout(this._toastT); this._toastT=setTimeout(()=>{t.style.opacity='0'; t.style.transform='translateX(-50%) translateY(0)';},1700);
-  };
+  markDirty() {
+    this._dirty = true;
+    this.els.saveDot?.classList.remove('clean');
+    this.syncProjectMeta();
+  }
+  markClean() {
+    this._dirty = false;
+    this.els.saveDot?.classList.add('clean');
+  }
 
-  P.bindTopbar = function(){
-    this.els.btnBackGallery?.addEventListener('click', async ()=>{ await this.saveNow(true); this.showGallery(); this.refreshGallery(); });
-    this.els.btnSave?.addEventListener('click', ()=> this.saveNow(true));
-    this.els.btnUndo?.addEventListener('click', ()=> { this.undo(); });
-    this.els.btnRedo?.addEventListener('click', ()=> { this.redo(); });
-    this.els.btnClear?.addEventListener('click', ()=> { if(confirm('Limpar a camada ativa?')) this.clearActiveLayer(); });
-    this.els.btnExport?.addEventListener('click', ()=> this.openExportModal());
-    this.els.btnZoomOut?.addEventListener('click', ()=> this.drawing?.zoomBy(0.9));
-    this.els.btnZoomIn?.addEventListener('click', ()=> this.drawing?.zoomBy(1.1));
-    this.els.btnFit?.addEventListener('click', ()=> this.drawing?.fitToScreen());
-    this.els.btnCenter?.addEventListener('click', ()=> this.drawing?.resetView());
-    this.els.btnResetRotation?.addEventListener('click', ()=> { this.drawing.rotation=0; this.drawing.applyView?.(); this.drawing.render(); });
-    this.els.btnFlipH?.addEventListener('click', ()=> this.flip('h'));
-    this.els.btnFlipV?.addEventListener('click', ()=> this.flip('v'));
-    this.els.btnSymmetry?.addEventListener('click', (e)=>{ this.drawing.symmetry=!this.drawing.symmetry; e.currentTarget.classList.toggle('active', this.drawing.symmetry); this.drawing.render(); this.toast(this.drawing.symmetry?'Simetria ativada':'Simetria desativada'); });
-    this.els.btnGrid?.addEventListener('click', (e)=>{ this.drawing.showGrid=!this.drawing.showGrid; e.currentTarget.classList.toggle('active', this.drawing.showGrid); this.drawing.render(); });
-    this.els.btnRulers?.addEventListener('click', (e)=>{ this.drawing.showRulers=!this.drawing.showRulers; e.currentTarget.classList.toggle('active', this.drawing.showRulers); this.drawing.render(); });
-    this.els.btnFullscreen?.addEventListener('click', ()=>{ if(!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); });
-  };
+  setupAutoSave() {
+    clearInterval(this._autoSaveTimer);
+    this._autoSaveTimer = setInterval(async () => {
+      if (this.project && this._dirty) {
+        try { await this.saveCurrent(true); } catch (e) { console.warn('autosave', e); }
+      }
+    }, 20000);
+  }
 
-  P.bindEvents = function(){
-    // Gallery actions
-    this.els.btnNewProject?.addEventListener('click', ()=>this.openNewProject());
-    this.els.btnNewFolder?.addEventListener('click', ()=>this.createFolder());
-    this.els.btnImportImage?.addEventListener('click', ()=> this.els.importImageInput?.click());
-    this.els.btnImportImageHome?.addEventListener('click', ()=> this.els.importImageInput?.click());
-    this.els.btnOpenProject?.addEventListener('click', ()=> this.els.openProjectInput?.click());
-    this.els.importImageInput?.addEventListener('change', (e)=>{ const f=e.target.files?.[0]; if(f) this.importImageAsNewProject(f); e.target.value=''; });
-    this.els.openProjectInput?.addEventListener('change', (e)=>{ const f=e.target.files?.[0]; if(f) this.openProjectFile(f); e.target.value=''; });
-    this.els.gallerySearch?.addEventListener('input', ()=> this.renderProjects());
-    this.els.gallerySort?.addEventListener('change', ()=> this.renderProjects());
-    this.els.galleryViewMode?.addEventListener('change', ()=> this.renderProjects());
-    // Folder filter
-    this.els.galleryFilter?.addEventListener('click', (e)=>{
-      const item=e.target.closest('.gf-item'); if(!item) return;
-      this.els.galleryFilter.querySelectorAll('.gf-item').forEach(x=>x.classList.remove('active'));
-      item.classList.add('active');
-      this.currentFolder = item.dataset.folder || 'all';
+  toast(msg) {
+    const el = this.els.toast;
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  confirmBox(message, title='Confirmar') {
+    return new Promise((resolve) => {
+      const modal = this.els.confirmModal;
+      if (!modal) { resolve(window.confirm(message)); return; }
+      this.els.confirmModalTitle.textContent = title;
+      this.els.confirmModalText.textContent = message;
+      modal.classList.remove('hidden');
+      const cleanup = (val) => {
+        modal.classList.add('hidden');
+        ok.removeEventListener('click', onOk);
+        cancel.removeEventListener('click', onCancel);
+        modal.removeEventListener('click', onBg);
+        resolve(val);
+      };
+      const ok = this.els.confirmOk;
+      const cancel = this.els.confirmCancel;
+      const onOk = () => cleanup(true);
+      const onCancel = () => cleanup(false);
+      const onBg = (e) => { if (e.target === modal) cleanup(false); };
+      ok.addEventListener('click', onOk);
+      cancel.addEventListener('click', onCancel);
+      modal.addEventListener('click', onBg);
+    });
+  }
+
+  bindModalClose() {
+    this.$$('.modal-close, [data-close-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.closeModal;
+        if (id) this.$('#'+id)?.classList.add('hidden');
+        else btn.closest('.modal')?.classList.add('hidden');
+      });
+    });
+    this.$$('.modal').forEach(modal => {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal && modal.id !== 'confirmModal') modal.classList.add('hidden');
+      });
+    });
+  }
+
+  async bindGallery() {
+    this.els.btnNewProject?.addEventListener('click', () => this.openNewProject());
+    this.els.btnNewProjectSmall?.addEventListener('click', () => this.openNewProject());
+    this.els.btnEmptyCreate?.addEventListener('click', () => this.openNewProject());
+    this.els.btnImportImage?.addEventListener('click', () => this.triggerImport());
+    this.els.btnOpenProject?.addEventListener('click', () => this.els.openProjectInput?.click());
+    this.els.btnNewFolder?.addEventListener('click', () => this.promptCreateFolder());
+    this.els.createFolderInline?.addEventListener('click', () => this.promptCreateFolder());
+
+    this.els.importImageInput?.addEventListener('change', (e) => this.handleImportImage(e));
+    this.els.openProjectInput?.addEventListener('change', (e) => this.handleOpenProjectFile(e));
+
+    this.els.gallerySearch?.addEventListener('input', () => this.renderProjects());
+    this.els.gallerySort?.addEventListener('change', () => this.renderProjects());
+
+    this.els.galleryFilter?.addEventListener('click', (e) => {
+      const tab = e.target.closest('.seg');
+      if (!tab) return;
+      this.els.galleryFilter.querySelectorAll('.seg').forEach(s => s.classList.remove('active'));
+      tab.classList.add('active');
+      this.galleryFilter = tab.dataset.filter || 'all';
       this.renderProjects();
     });
-    // Search toggle (mobile)
-    this.els.btnSearchToggle?.addEventListener('click', ()=>{
-      const s=this.els.gallerySearch; if(!s) return; s.classList.toggle('mobile-open'); if(s.classList.contains('mobile-open')) s.focus();
+
+    this.els.newProjectModal?.addEventListener('click', (e) => {
+      if (e.target === this.els.newProjectModal) this.closeNewProject();
     });
+    this.els.cancelNewProject?.addEventListener('click', () => this.closeNewProject());
+    this.els.createProject?.addEventListener('click', () => this.createProjectFromModal());
 
-    // Editor import-to-layer
-    this.els.btnImportToLayer?.addEventListener('click', ()=> this.els.importToLayerInput?.click());
-    this.els.importToLayerInput?.addEventListener('change', (e)=>{ const f=e.target.files?.[0]; if(f) this.importImageToActiveLayer(f); e.target.value=''; });
-
-    // Layers
-    this.els.btnAddLayer?.addEventListener('click', ()=> this.addLayer());
-    this.els.btnDeleteLayer?.addEventListener('click', ()=> this.deleteLayer());
-    this.els.btnDuplicateLayer?.addEventListener('click', ()=> this.duplicateLayer());
-    this.els.btnMergeDown?.addEventListener('click', ()=> this.mergeDown());
-    this.els.btnClearLayer?.addEventListener('click', ()=> { if(confirm('Limpar camada ativa?')) this.clearActiveLayer(); });
-    this.els.layerBlendMode?.addEventListener('change', (e)=> this.setLayerBlendMode(e.target.value));
-    this.els.layerOpacity?.addEventListener('input', (e)=>{ const v=Number(e.target.value)/100; if(this.els.layerOpacityVal) this.els.layerOpacityVal.textContent=Math.round(v*100)+'%'; this.setLayerOpacity(v); });
-
-    // Export
-    this.els.btnDoExport?.addEventListener('click', ()=> this.doExport());
-    this.els.exportFormat?.addEventListener('change', ()=> this.syncExportUI());
-    this.els.exportBg?.addEventListener('change', ()=> this.syncExportUI());
-
-    // Menus
-    this.els.btnToolMenu?.addEventListener('click', (e)=>{ e.stopPropagation(); this.toggleMenu('toolMenu'); });
-    this.els.btnFileMenu?.addEventListener('click', (e)=>{ e.stopPropagation(); this.toggleMenu('fileMenu'); });
-    document.addEventListener('click', ()=> this.closeMenus());
-    this.els.toolMenu?.addEventListener('click', (e)=>{ const b=e.target.closest('[data-action]'); if(!b) return; this.handleMenuAction(b.dataset.action); this.closeMenus(); });
-    this.els.fileMenu?.addEventListener('click', (e)=>{ const b=e.target.closest('[data-action]'); if(!b) return; this.handleMenuAction(b.dataset.action); this.closeMenus(); });
-
-    // Keyboard
-    window.addEventListener('keydown', (e)=> this.onKeyDown(e));
-    window.addEventListener('resize', ()=> this.drawing?.resizeToViewport?.());
-  };
-
-  P.toggleMenu = function(id){
-    const m=this.els[id]; if(!m) return;
-    const open=m.classList.contains('open');
-    this.closeMenus();
-    if(!open) m.classList.add('open');
-  };
-  P.closeMenus = function(){ this.els.toolMenu?.classList.remove('open'); this.els.fileMenu?.classList.remove('open'); };
-  P.handleMenuAction = function(action){
-    const map = {
-      'new-project': ()=>this.openNewProject(),
-      'save': ()=>this.saveNow(true),
-      'export': ()=>this.openExportModal(),
-      'import-image': ()=>this.els.importToLayerInput?.click(),
-      'back-gallery': async ()=>{ await this.saveNow(true); this.showGallery(); this.refreshGallery(); },
-      'resize-canvas': ()=>this.openCanvasSettings(),
-      'clear-layer': ()=>{ if(confirm('Limpar camada ativa?')) this.clearActiveLayer(); },
-      'undo': ()=>this.undo(),
-      'redo': ()=>this.redo(),
-      'flip-h': ()=>this.flip('h'),
-      'flip-v': ()=>this.flip('v'),
-    };
-    if(map[action]) map[action]();
-  };
-
-  P.onKeyDown = function(e){
-    if (e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA' || e.target.tagName==='SELECT' || e.target.isContentEditable)) return;
-    const k=e.key.toLowerCase();
-    const ctrl=e.ctrlKey||e.metaKey;
-    if(ctrl && k==='z'){ e.preventDefault(); this.undo(); return; }
-    if(ctrl && (k==='y' || (e.shiftKey && k==='z'))){ e.preventDefault(); this.redo(); return; }
-    if(ctrl && k==='s'){ e.preventDefault(); this.saveNow(true); return; }
-    if(ctrl && k==='e'){ e.preventDefault(); this.openExportModal(); return; }
-    if(k==='b') this.setTool('brush');
-    if(k==='e' && !ctrl) this.setTool('eraser');
-    if(k==='v') this.setTool('move');
-    if(k==='g') this.setTool('bucket');
-    if(k==='i') this.setTool('eyedropper');
-    if(k==='l') this.setTool('line');
-    if(k==='r') this.setTool('rect');
-    if(k==='o') this.setTool('ellipse');
-    if(k==='['){ this.brush.size=Math.max(1,this.brush.size-2); this.syncBrushUI(); }
-    if(k===']'){ this.brush.size=Math.min(500,this.brush.size+2); this.syncBrushUI(); }
-  };
-
-  P.bindModals = function(){
-    // Close buttons
-    document.querySelectorAll('[data-close-modal]').forEach(btn=>btn.addEventListener('click', ()=> this.closeModal(btn.dataset.closeModal)));
-    // Click outside
-    document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',(e)=>{ if(e.target===m) this.closeModal(m.id); }));
-    // New project modal actions
-    this.els.btnCreateProject?.addEventListener('click', ()=> this.createProjectFromModal());
-    this.els.btnCancelNew?.addEventListener('click', ()=> this.closeModal('newProjectModal'));
-    // presets click
-    this.els.presetGrid?.addEventListener('click', (e)=>{
-      const btn=e.target.closest('.preset'); if(!btn) return;
-      this.els.presetGrid.querySelectorAll('.preset').forEach(p=>p.classList.remove('active'));
+    this.els.presetGrid?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.preset');
+      if (!btn) return;
+      this.els.presetGrid.querySelectorAll('.preset').forEach(p => p.classList.remove('active'));
       btn.classList.add('active');
       this.applyPreset(btn);
     });
-    // category tabs
-    document.querySelectorAll('.canvas-cat').forEach(btn=>btn.addEventListener('click', ()=>{
-      document.querySelectorAll('.canvas-cat').forEach(b=>b.classList.remove('active'));
+
+    this.$$('.canvas-cat').forEach(btn => btn.addEventListener('click', () => {
+      this.$$('.canvas-cat').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       this.renderPresetCategory(btn.dataset.cat || 'illustration');
     }));
-    // custom inputs
-    ['newW','newH','newDpi','newBg','newBgColor','newProjectName'].forEach(id=>{
-      const el=byId(id); if(!el) return;
-      el.addEventListener('input', ()=> this.syncCanvasPreview());
-      el.addEventListener('change', ()=> this.syncCanvasPreview());
+
+    const syncCustom = () => this.syncCustomFromInputs();
+    ['newW','newH','newDpi','newBg','newName','newColorProfile','newPresetSearch'].forEach(id => {
+      const el = this.els[id];
+      if (!el) return;
+      const ev = (el.tagName === 'SELECT') ? 'change' : 'input';
+      el.addEventListener(ev, syncCustom);
     });
-    // orientation
-    document.querySelectorAll('.orient-btn').forEach(btn=>btn.addEventListener('click', ()=>{
-      document.querySelectorAll('.orient-btn').forEach(b=>b.classList.remove('active'));
+    this.els.orientationSeg?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-orient]');
+      if (!b) return;
+      this.els.orientationSeg.querySelectorAll('[data-orient]').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      this.applyOrientation(b.dataset.orient);
+    });
+
+    this.$$('.bg-choice').forEach(btn => btn.addEventListener('click', () => {
+      this.$$('.bg-choice').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      this.applyOrientation(btn.dataset.orient);
+      if (this.els.newBg) this.els.newBg.value = btn.dataset.bg || '#ffffff';
+      this.updateCanvasPreview();
     }));
 
-    // Resize modal
-    this.els.btnApplyResize?.addEventListener('click', ()=> this.applyResize());
-    this.els.btnCancelResize?.addEventListener('click', ()=> this.closeModal('resizeModal'));
-
-    // Brush editor (basic)
-    this.els.btnEditBrush?.addEventListener('click', ()=> this.openModal('brushEditorModal'));
-    this.els.btnNewBrush?.addEventListener('click', ()=> this.createCustomBrush());
-  };
-
-  P.applyResize = function(){
-    if(!this.project) return;
-    const w = Math.max(16, Math.min(8192, parseInt(this.els.resizeWidth?.value||this.project.width,10)||this.project.width));
-    const h = Math.max(16, Math.min(8192, parseInt(this.els.resizeHeight?.value||this.project.height,10)||this.project.height));
-    if(w===this.project.width && h===this.project.height){ this.closeModal('resizeModal'); return; }
-    const oldW=this.project.width, oldH=this.project.height;
-    this.project.width=w; this.project.height=h;
-    const layers = this.layers?.list?.() || [];
-    layers.forEach(l=>{
-      const old = l.canvas;
-      const c = document.createElement('canvas'); c.width=w; c.height=h;
-      const ctx=c.getContext('2d');
-      ctx.drawImage(old,0,0);
-      l.canvas=c; l.ctx=ctx;
+    this.els.folderSelect?.addEventListener('change', () => {
+      // just selection persistence for new projects
     });
-    // resize animation frames too
-    this.project.frames = (this.project.frames||[]).map(f=>{
-      return { ...f, layers: (f.layers||[]).map(fl=>{
-        if(!fl.imageData) return { ...fl, width:w, height:h };
-        // keep raster as-is; drawing engine uses layer canvases
-        return { ...fl, width:w, height:h };
-      }) };
-    });
-    this.canvas.width=w; this.canvas.height=h; this.overlay.width=w; this.overlay.height=h;
-    this.drawing.setSize(w,h);
-    this.fitToScreen();
-    this.markDirty(); this.renderLayers(); this.drawing.render();
-    this.closeModal('resizeModal');
-    this.setStatus(`Canvas redimensionado: ${w}?${h}`);
-    this.pushHistory?.('Resize');
-  };
+  }
 
-  P.createCustomBrush = function(){
-    const name = prompt('Nome do pincel personalizado:', 'Meu pincel');
-    if(!name) return;
-    const b = {
-      id: 'custom_'+Date.now(),
-      name,
-      category:'custom',
-      size: +(this.els.brushSize?.value||12),
-      opacity: +(this.els.brushOpacity?.value||100)/100,
-      hardness: +(this.els.brushHardness?.value||80)/100,
-      spacing: +(this.els.brushSpacing?.value||10)/100,
-      flow: +(this.els.brushFlow?.value||100)/100,
-      texture: this.els.brushTexture?.value||'none',
-      stabilizer: +(this.els.brushStabilizer?.value||10),
-      shape: this.els.brushShape?.value||'round'
+  bindDropImport() {
+    const zone = this.els.galleryView;
+    if (!zone) return;
+    zone.addEventListener('dragover', (e) => { e.preventDefault(); });
+    zone.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      const file = e.dataTransfer?.files?.[0];
+      if (file && file.type.startsWith('image/')) await this.importImageFile(file);
+    });
+  }
+
+  renderPresetCategory(cat) {
+    const grid = this.els.presetGrid;
+    if (!grid) return;
+    const q = (this.els.newPresetSearch?.value || '').toLowerCase().trim();
+    const presets = (this._presets || []).filter(p => (cat === 'all' || p.cat === cat) && (!q || p.name.toLowerCase().includes(q) || `${p.w}x${p.h}`.includes(q)));
+    grid.innerHTML = '';
+    presets.forEach(p => {
+      const btn = document.createElement('button');
+      btn.className = 'preset';
+      btn.dataset.w = p.w; btn.dataset.h = p.h; btn.dataset.name = p.name;
+      const ratio = Math.max(1, p.w) / Math.max(1, p.h);
+      const iconW = ratio >= 1 ? 28 : Math.max(12, Math.round(28 * ratio));
+      const iconH = ratio >= 1 ? Math.max(12, Math.round(28 / ratio)) : 28;
+      btn.innerHTML = `<div class="preset-icon" style="width:${iconW}px;height:${iconH}px"></div><div class="preset-name">${U.escape(p.name)}</div><div class="preset-size">${p.w} x ${p.h}</div>`;
+      btn.addEventListener('dblclick', () => { this.applyPreset(btn); this.createProjectFromModal(); });
+      grid.appendChild(btn);
+    });
+    if (!presets.length) {
+      grid.innerHTML = '<div class="muted tiny" style="padding:8px;">Nenhum preset encontrado.</div>';
+    }
+  }
+
+  applyPreset(btn) {
+    if (!btn) return;
+    const w = parseInt(btn.dataset.w,10) || 2048;
+    const h = parseInt(btn.dataset.h,10) || 2048;
+    if (this.els.newW) this.els.newW.value = w;
+    if (this.els.newH) this.els.newH.value = h;
+    const name = (this.els.newName?.value || '').trim();
+    if (this.els.newName && (!name || name === 'Sem t?tulo')) this.els.newName.value = btn.dataset.name || 'Novo desenho';
+    this.syncOrientationButtons(w,h);
+    this.updateCanvasPreview();
+  }
+
+  syncOrientationButtons(w,h) {
+    const o = h >= w ? 'portrait' : 'landscape';
+    this.els.orientationSeg?.querySelectorAll('[data-orient]').forEach(x => x.classList.toggle('active', x.dataset.orient === o));
+  }
+
+  applyOrientation(orient) {
+    const w = parseInt(this.els.newW?.value,10) || 2048;
+    const h = parseInt(this.els.newH?.value,10) || 2048;
+    if (orient === 'portrait' && w > h) { this.els.newW.value = h; this.els.newH.value = w; }
+    if (orient === 'landscape' && h > w) { this.els.newW.value = h; this.els.newH.value = w; }
+    this.updateCanvasPreview();
+  }
+
+  syncCustomFromInputs() {
+    const w = Math.max(1, parseInt(this.els.newW?.value,10) || 1);
+    const h = Math.max(1, parseInt(this.els.newH?.value,10) || 1);
+    this.syncOrientationButtons(w,h);
+    this.els.presetGrid?.querySelectorAll('.preset').forEach(p => {
+      const match = parseInt(p.dataset.w,10) === w && parseInt(p.dataset.h,10) === h;
+      p.classList.toggle('active', match);
+    });
+    this.updateCanvasPreview();
+  }
+
+  updateCanvasPreview() {
+    const box = this.els.canvasPreviewBox;
+    if (!box) return;
+    const w = Math.max(1, parseInt(this.els.newW?.value,10) || 2048);
+    const h = Math.max(1, parseInt(this.els.newH?.value,10) || 2048);
+    const bg = this.els.newBg?.value || '#ffffff';
+    const maxW = 240, maxH = 280;
+    const scale = Math.min(maxW / w, maxH / h, 1);
+    box.style.width = Math.max(40, Math.round(w * scale)) + 'px';
+    box.style.height = Math.max(40, Math.round(h * scale)) + 'px';
+    box.style.background = bg;
+  }
+
+  openNewProject() {
+    if (this.els.newName) this.els.newName.value = 'Novo desenho';
+    if (this.els.newW) this.els.newW.value = 2048;
+    if (this.els.newH) this.els.newH.value = 2048;
+    if (this.els.newDpi) this.els.newDpi.value = 300;
+    if (this.els.newBg) this.els.newBg.value = '#ffffff';
+    this.$$('.bg-choice').forEach(b => b.classList.toggle('active', b.dataset.bg === '#ffffff'));
+    this.renderPresetCategory(this.$('.canvas-cat.active')?.dataset.cat || 'illustration');
+    this.syncOrientationButtons(2048,2048);
+    this.updateCanvasPreview();
+    this.populateFolderSelect();
+    this.els.newProjectModal?.classList.remove('hidden');
+  }
+
+  closeNewProject() {
+    this.els.newProjectModal?.classList.add('hidden');
+  }
+
+  async createProjectFromModal() {
+    const name = (this.els.newName?.value || 'Sem t?tulo').trim() || 'Sem t?tulo';
+    const width = Math.min(8000, Math.max(1, parseInt(this.els.newW?.value,10) || 2048));
+    const height = Math.min(8000, Math.max(1, parseInt(this.els.newH?.value,10) || 2048));
+    const dpi = Math.min(1200, Math.max(1, parseInt(this.els.newDpi?.value,10) || 300));
+    const bg = this.els.newBg?.value || '#ffffff';
+    const folderId = this.els.folderSelect?.value || '';
+    const project = {
+      id: U.uid('proj'),
+      name, width, height, dpi,
+      background: bg,
+      folderId: folderId || null,
+      created: U.now(),
+      modified: U.now(),
+      activeLayerIndex: 0,
+      layers: [this.makeLayer('Camada 1', width, height, null, true)],
+      guides: { grid:false, symmetry:false, symmetryPos:0.5 },
+      camera: { zoom:1, panX:0, panY:0, rotation:0 },
+      brushState: { ...this.brushes?.state },
+      colorState: { primary: this.color?.primary || '#7aa2ff', recent: this.color?.recent || [], palette: this.color?.palette || [] },
+      animation: { fps: 12, frames: [] }
     };
-    this.customBrushes = this.customBrushes || [];
-    this.customBrushes.push(b);
-    this.currentBrush = { ...this.currentBrush, ...b };
-    this.renderBrushList?.();
-    this.syncBrushUI();
-    this.setStatus('Pincel personalizado criado.');
-  };
+    await ASP.Storage.saveProject(project, this.getProjectThumbnail(project));
+    this.closeNewProject();
+    await this.loadProject(project);
+    this.toast('Canvas criado.');
+  }
 
-  P.importImageToLayer = async function(file){
-    if(!file || !this.project) return;
-    const url = await U.readAsDataURL(file);
-    await this.addImageAsLayer(url, file.name.replace(/\.[^.]+$/,'') || 'Imagem');
-    this.setStatus('Imagem importada como camada.');
-  };
+  makeLayer(name, w, h, fill=null, visible=true) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (fill) { ctx.fillStyle = fill; ctx.fillRect(0,0,w,h); }
+    return { id: U.uid('layer'), name, visible, opacity:1, blend:'source-over', canvas };
+  }
 
-  P.addImageAsLayer = function(url, name='Imagem'){
-    return new Promise((resolve,reject)=>{
-      const img = new Image();
-      img.onload = ()=>{
-        const l = this.layers.addLayer(name || 'Imagem');
-        const c=l.ctx;
-        // fit image into canvas proportionally
-        const cw=this.project.width, ch=this.project.height;
-        const scale = Math.min(cw/img.width, ch/img.height, 1);
-        const w=img.width*scale, h=img.height*scale;
-        const x=(cw-w)/2, y=(ch-h)/2;
-        c.drawImage(img,x,y,w,h);
-        this.renderLayers(); this.drawing.render(); this.markDirty();
-        resolve(l);
-      };
-      img.onerror=reject;
-      img.src=url;
-    });
-  };
-
-
-
-
-  // === NEW CANVAS MODAL (ArtStudio Pro) ===
-  P._canvasPresets = [
-    {id:'custom', cat:'Ilustra??o', name:'Personalizado', w:2048, h:2048, icon:'?', dpi:72},
-    {id:'sq1', cat:'Ilustra??o', name:'Quadrado 1:1', w:2048, h:2048, icon:'?', dpi:72},
-    {id:'p34', cat:'Ilustra??o', name:'Retrato 3:4', w:1536, h:2048, icon:'?', dpi:72},
-    {id:'l43', cat:'Ilustra??o', name:'Paisagem 4:3', w:2048, h:1536, icon:'?', dpi:72},
-    {id:'v916', cat:'Ilustra??o', name:'Vertical 9:16', w:1080, h:1920, icon:'??', dpi:72},
-    {id:'h169', cat:'Ilustra??o', name:'Horizontal 16:9', w:1920, h:1080, icon:'??', dpi:72},
-    {id:'hd', cat:'Ilustra??o', name:'Tela HD', w:1280, h:720, icon:'HD', dpi:72},
-    {id:'2k', cat:'Ilustra??o', name:'Tela 2K', w:2560, h:1440, icon:'2K', dpi:72},
-    {id:'4k', cat:'Ilustra??o', name:'Tela 4K', w:3840, h:2160, icon:'4K', dpi:72},
-    {id:'a4', cat:'Impress?o', name:'A4', w:2480, h:3508, icon:'A4', dpi:300},
-    {id:'a5', cat:'Impress?o', name:'A5', w:1748, h:2480, icon:'A5', dpi:300},
-    {id:'a3', cat:'Impress?o', name:'A3', w:3508, h:4961, icon:'A3', dpi:300},
-    {id:'letter', cat:'Impress?o', name:'Carta', w:2550, h:3300, icon:'LT', dpi:300},
-    {id:'printc', cat:'Impress?o', name:'Personalizado (impress?o)', w:3000, h:3000, icon:'?', dpi:300},
-    {id:'igpost', cat:'Redes sociais', name:'Instagram Post', w:1080, h:1080, icon:'IG', dpi:72},
-    {id:'igstory', cat:'Redes sociais', name:'Instagram Story', w:1080, h:1920, icon:'IG', dpi:72},
-    {id:'yt', cat:'Redes sociais', name:'YouTube Thumbnail', w:1280, h:720, icon:'YT', dpi:72},
-    {id:'tiktok', cat:'Redes sociais', name:'TikTok', w:1080, h:1920, icon:'TT', dpi:72},
-    {id:'fb', cat:'Redes sociais', name:'Facebook Post', w:1200, h:630, icon:'FB', dpi:72},
-    {id:'animc', cat:'Anima??o', name:'Canvas personalizado (anima??o)', w:1920, h:1080, icon:'??', dpi:72},
-    {id:'animsq', cat:'Anima??o', name:'Anima??o quadrada', w:1080, h:1080, icon:'?', dpi:72},
-    {id:'animh', cat:'Anima??o', name:'Anima??o horizontal', w:1920, h:1080, icon:'?', dpi:72},
-  ];
-  P._canvasCat = 'Ilustra??o';
-  P._canvasSelected = 'sq1';
-  P._canvasBG = '#ffffff';
-
-  P.openNewProject = function(){
-    const m = this.$('newProjectModal'); if(!m) return;
-    m.classList.remove('hidden'); m.classList.add('open');
-    // defaults
-    this._canvasCat = 'Ilustra??o';
-    this._canvasSelected = 'sq1';
-    this._canvasBG = '#ffffff';
-    this.$('newProjectName') && (this.$('newProjectName').value = 'Sem t?tulo');
-    this.$('newW') && (this.$('newW').value = 2048);
-    this.$('newH') && (this.$('newH').value = 2048);
-    this.$('newDpi') && (this.$('newDpi').value = 72);
-    this.$('newBg') && (this.$('newBg').value = '#ffffff');
-    this.$('newBgColor') && (this.$('newBgColor').value = '#ffffff');
-    this._renderCanvasCategories();
-    this._renderCanvasPresets();
-    this._syncCanvasPreview();
-  };
-
-  P._renderCanvasCategories = function(){
-    const wrap = this.$('canvasCatList'); if(!wrap) return;
-    const cats = [...new Set(this._canvasPresets.map(p=>p.cat))];
-    wrap.innerHTML = cats.map(c=>`<button class="canvas-cat ${c===this._canvasCat?'active':''}" data-cat="${c}">${c}</button>`).join('');
-    wrap.querySelectorAll('[data-cat]').forEach(btn=>{
-      btn.addEventListener('click', ()=>{
-        this._canvasCat = btn.dataset.cat;
-        this._renderCanvasCategories();
-        this._renderCanvasPresets();
-      });
-    });
-  };
-
-  P._renderCanvasPresets = function(){
-    const wrap = this.$('canvasPresetList'); if(!wrap) return;
-    const items = this._canvasPresets.filter(p=>p.cat===this._canvasCat);
-    wrap.innerHTML = items.map(p=>`
-      <button class="canvas-preset ${p.id===this._canvasSelected?'active':''}" data-preset="${p.id}">
-        <span class="preset-icon">${p.icon}</span>
-        <span class="preset-main">
-          <span class="preset-name">${p.name}</span>
-          <span class="preset-dim">${p.w} ? ${p.h} px ? ${p.dpi} DPI</span>
-        </span>
-      </button>`).join('');
-    wrap.querySelectorAll('[data-preset]').forEach(btn=>{
-      btn.addEventListener('click', ()=>{
-        const id = btn.dataset.preset;
-        const p = this._canvasPresets.find(x=>x.id===id); if(!p) return;
-        this._canvasSelected = id;
-        if(this.$('newW')) this.$('newW').value = p.w;
-        if(this.$('newH')) this.$('newH').value = p.h;
-        if(this.$('newDpi')) this.$('newDpi').value = p.dpi;
-        this._renderCanvasPresets();
-        this._syncCanvasPreview();
-      });
-    });
-  };
-
-  P._syncCanvasPreview = function(){
-    const w = Math.max(1, Math.min(8000, Number(this.$('newW')?.value||2048)));
-    const h = Math.max(1, Math.min(8000, Number(this.$('newH')?.value||2048)));
-    const bgSel = this.$('newBg')?.value || '#ffffff';
-    let bg = bgSel;
-    if(bgSel === 'custom') bg = this.$('newBgColor')?.value || '#ffffff';
-    this._canvasBG = bg;
-    const box = this.$('canvasPreviewBox');
-    const info = this.$('canvasPreviewInfo');
-    if(info) info.textContent = `${w} ? ${h} px`;
-    if(box){
-      const maxW = 260, maxH = 220;
-      const ratio = w/h;
-      let pw = maxW, ph = maxW/ratio;
-      if(ph>maxH){ ph=maxH; pw=maxH*ratio; }
-      box.style.width = Math.max(60,pw)+'px';
-      box.style.height = Math.max(60,ph)+'px';
-      if(bg === 'transparent'){
-        box.style.background = 'repeating-conic-gradient(#444 0% 25%, #2a2a2a 0% 50%) 50% / 20px 20px';
-      } else {
-        box.style.background = bg;
+  async loadProject(project) {
+    this.project = project;
+    // ensure at least one layer
+    if (!this.project.layers || !this.project.layers.length) {
+      this.project.layers = [this.makeLayer('Camada 1', this.project.width, this.project.height, this.project.background || '#ffffff', true)];
+    }
+    // ensure canvases are canvas elements
+    this.project.layers = this.project.layers.map((l, i) => {
+      const c = l.canvas instanceof HTMLCanvasElement ? l.canvas : U.canvasFromImageLike(l.canvas, this.project.width, this.project.height);
+      if (!c) {
+        const blank = document.createElement('canvas'); blank.width=this.project.width; blank.height=this.project.height;
+        return { ...l, canvas: blank, name: l.name || `Camada ${i+1}` };
       }
+      if (c.width !== this.project.width || c.height !== this.project.height) {
+        const fixed = document.createElement('canvas'); fixed.width=this.project.width; fixed.height=this.project.height;
+        fixed.getContext('2d').drawImage(c,0,0);
+        return { ...l, canvas: fixed, name: l.name || `Camada ${i+1}` };
+      }
+      return { ...l, canvas: c, name: l.name || `Camada ${i+1}` };
+    });
+    if (typeof this.project.activeLayerIndex !== 'number' || this.project.activeLayerIndex < 0) this.project.activeLayerIndex = 0;
+    if (this.project.activeLayerIndex >= this.project.layers.length) this.project.activeLayerIndex = this.project.layers.length-1;
+    this.project.guides = this.project.guides || { grid:false, symmetry:false, symmetryPos:0.5 };
+    this.project.camera = this.project.camera || { zoom:1, panX:0, panY:0, rotation:0 };
+
+    this.showView('editor');
+    this.els.projectName.value = this.project.name || 'Sem t?tulo';
+    this.renderer.setProject(this.project);
+    this.renderer.resizeToStage();
+    this.renderer.fitToView();
+    this.layers.setProject(this.project);
+    this.layers.renderList();
+    this.history.reset(this.project);
+    this.color?.setPrimary?.(this.project.colorState?.primary || '#7aa2ff', true);
+    if (Array.isArray(this.project.colorState?.recent)) this.color.recent = this.project.colorState.recent;
+    if (Array.isArray(this.project.colorState?.palette)) this.color.palette = this.project.colorState.palette;
+    this.color?.refreshSwatches?.();
+    if (this.project.brushState) this.brushes?.applyState?.(this.project.brushState);
+    this.refreshBrushUI();
+    this.animation?.setProject?.(this.project);
+    this.updateHUD();
+    this.markClean();
+    await this.renderProjects();
+  }
+
+  async openProjectFromId(id) {
+    const p = await ASP.Storage.getProject(id);
+    if (!p) { this.toast('Projeto n?o encontrado.'); return; }
+    await this.loadProject(p);
+  }
+
+  async handleOpenProjectFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const project = await ASP.Storage.importProjectFile(file);
+      await ASP.Storage.saveProject(project, this.getProjectThumbnail(project));
+      await this.loadProject(project);
+      this.toast('Projeto aberto.');
+    } catch (err) {
+      console.error(err);
+      this.toast('Falha ao abrir projeto.');
     }
-  };
+  }
 
-  P._swapOrientation = function(){
-    const wEl = this.$('newW'); const hEl = this.$('newH');
-    if(!wEl||!hEl) return;
-    const w = wEl.value; wEl.value = hEl.value; hEl.value = w;
-    this._syncCanvasPreview();
-  };
+  async triggerImport() {
+    // if not in editor, import will create a new project from image
+    this.els.importImageInput?.click();
+  }
 
-  P.bindCanvasModal = function(){
-    this.$('btnSwapOrientation')?.addEventListener('click', ()=> this._swapOrientation());
-    ['newW','newH','newDpi'].forEach(id=>{
-      this.$(id)?.addEventListener('input', ()=> {
-        // mark as custom selection
-        if(this._canvasSelected !== 'custom'){
-          // keep selection but values are now custom; don't force
+  async handleImportImage(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await this.importImageFile(file);
+  }
+
+  async importImageFile(file) {
+    try {
+      const dataUrl = await U.readFileAsDataURL(file);
+      const img = await U.loadImage(dataUrl);
+      if (!this.project) {
+        // create project sized to image
+        const maxSide = 4096;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        const scale = Math.min(1, maxSide / Math.max(w,h));
+        w = Math.max(1, Math.round(w*scale));
+        h = Math.max(1, Math.round(h*scale));
+        const project = {
+          id: U.uid('proj'),
+          name: (file.name || 'Imagem importada').replace(/\.[^.]+$/, '') || 'Imagem importada',
+          width: w, height: h, dpi: 300,
+          background: '#ffffff',
+          folderId: this.els.folderSelect?.value || null,
+          created: U.now(),
+          modified: U.now(),
+          activeLayerIndex: 1,
+          layers: [
+            this.makeLayer('Fundo', w, h, '#ffffff', true),
+            (() => { const l=this.makeLayer('Imagem', w, h, null, true); l.canvas.getContext('2d').drawImage(img,0,0,w,h); return l; })()
+          ],
+          guides: { grid:false, symmetry:false, symmetryPos:0.5 },
+          camera: { zoom:1, panX:0, panY:0, rotation:0 },
+          colorState: { primary: this.color?.primary || '#7aa2ff', recent: this.color?.recent || [], palette: this.color?.palette || [] },
+          brushState: { ...this.brushes?.state },
+          animation: { fps: 12, frames: [] }
+        };
+        await ASP.Storage.saveProject(project, this.getProjectThumbnail(project));
+        await this.loadProject(project);
+        this.toast('Imagem importada.');
+        return;
+      }
+      // import into current project as new layer
+      this.history.push(this.project, 'Importar imagem');
+      const l = this.makeLayer(file.name.replace(/\.[^.]+$/,'') || 'Imagem', this.project.width, this.project.height, null, true);
+      const ctx = l.canvas.getContext('2d');
+      // fit image into canvas
+      const scale = Math.min(this.project.width / img.width, this.project.height / img.height);
+      const dw = img.width * scale, dh = img.height * scale;
+      const dx = (this.project.width - dw) / 2, dy = (this.project.height - dh) / 2;
+      ctx.drawImage(img, dx, dy, dw, dh);
+      this.project.layers.push(l);
+      this.project.activeLayerIndex = this.project.layers.length - 1;
+      this.layers.renderList();
+      this.renderer.requestRender();
+      this.animation?.captureFrame?.(this.project.activeLayerIndex);
+      this.markDirty();
+      this.toast('Imagem importada.');
+    } catch (err) {
+      console.error(err);
+      this.toast('Falha ao importar imagem.');
+    }
+  }
+
+  async populateFolderSelect(selectedId='') {
+    const sel = this.els.folderSelect;
+    if (!sel) return;
+    const folders = await ASP.Storage.getFolders();
+    const keep = selectedId || sel.value || '';
+    sel.innerHTML = '<option value="">Sem pasta</option>';
+    folders.forEach(f => {
+      const opt = document.createElement('option');
+      opt.value = f.id; opt.textContent = f.name;
+      sel.appendChild(opt);
+    });
+    sel.value = keep;
+  }
+
+  async refreshFolderUI() {
+    const list = this.els.folderList;
+    const count = this.els.folderCountLabel;
+    const folders = await ASP.Storage.getFolders();
+    if (count) count.textContent = `${folders.length} pasta${folders.length===1?'':'s'}`;
+    if (list) {
+      list.innerHTML = '';
+      folders.forEach(f => {
+        const btn = document.createElement('button');
+        btn.className = 'folder-item';
+        btn.innerHTML = `<span>??</span><span class="name">${U.escape(f.name)}</span>`;
+        btn.addEventListener('click', () => {
+          this.galleryFilter = 'all';
+          this.els.galleryFilter?.querySelectorAll('.seg').forEach(s => s.classList.toggle('active', s.dataset.filter === 'all'));
+          if (this.els.gallerySearch) this.els.gallerySearch.value = f.name;
+          this.renderProjects();
+        });
+        list.appendChild(btn);
+      });
+    }
+    await this.populateFolderSelect();
+  }
+
+  async promptCreateFolder() {
+    const name = window.prompt('Nome da nova pasta:', 'Nova pasta');
+    if (name === null) return;
+    await this.createFolder(name);
+  }
+
+  async createFolder(name) {
+    const clean = (name || '').trim();
+    if (!clean) { this.toast('Nome de pasta inv?lido.'); return null; }
+    const folder = await ASP.Storage.saveFolder({ name: clean, created: U.now(), modified: U.now() });
+    await this.refreshFolderUI();
+    await this.renderProjects();
+    this.toast('Pasta criada.');
+    return folder;
+  }
+
+  async confirmDeleteProject(id) {
+    const projects = await ASP.Storage.getProjects();
+    const p = projects.find(x => x.id === id);
+    if (!p) return;
+    if (!window.confirm(`Excluir "${p.name}"?`)) return;
+    await ASP.Storage.deleteProject(id);
+    if (this.project?.id === id) { this.project = null; this.showView('gallery'); }
+    await this.renderProjects();
+    this.toast('Projeto exclu?do.');
+  }
+
+  async renameProject(id) {
+    const projects = await ASP.Storage.getProjects();
+    const p = projects.find(x => x.id === id);
+    if (!p) return;
+    const name = window.prompt('Novo nome:', p.name);
+    if (name === null) return;
+    p.name = (name||'').trim() || p.name;
+    p.modified = U.now();
+    await ASP.Storage.saveProject(p);
+    if (this.project?.id === id) { this.project.name = p.name; if (this.els.projectName) this.els.projectName.value = p.name; }
+    await this.renderProjects();
+  }
+
+  async duplicateProject(id) {
+    const p = await ASP.Storage.getProject(id);
+    if (!p) return;
+    const copy = structuredClone ? structuredClone(p) : JSON.parse(JSON.stringify(p));
+    copy.id = U.uid('proj');
+    copy.name = (p.name || 'Projeto') + ' c?pia';
+    copy.created = U.now();
+    copy.modified = U.now();
+    // regenerate canvas elements from image data if needed
+    if (Array.isArray(p.layers)) {
+      copy.layers = p.layers.map(l => {
+        const c = document.createElement('canvas'); c.width = p.width; c.height = p.height;
+        const ctx = c.getContext('2d');
+        if (l.canvas instanceof HTMLCanvasElement) ctx.drawImage(l.canvas,0,0);
+        else if (l.imageData) { const img = new Image(); /* will be async-less fallback */ }
+        return { ...l, canvas: c };
+      });
+      // safer: load then resave with proper canvases
+    }
+    // easiest: deep-load via storage reconstruction by saving original as template
+    const full = await ASP.Storage.getProject(id);
+    full.id = U.uid('proj'); full.name = (p.name||'Projeto') + ' c?pia'; full.created = U.now(); full.modified = U.now();
+    await ASP.Storage.saveProject(full, this.getProjectThumbnail(full));
+    await this.renderProjects();
+    this.toast('Projeto duplicado.');
+  }
+
+  getProjectThumbnail(project) {
+    try {
+      const src = project || this.project;
+      if (!src) return '';
+      const w = 512, h = 512;
+      const c = document.createElement('canvas'); c.width=w; c.height=h;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = src.background || '#ffffff';
+      ctx.fillRect(0,0,w,h);
+      const scale = Math.min(w/src.width, h/src.height);
+      const dw = src.width*scale, dh = src.height*scale;
+      const dx = (w-dw)/2, dy=(h-dh)/2;
+      const layers = (src.layers||[]).filter(l=>l && l.visible !== false);
+      layers.forEach(l => {
+        ctx.save();
+        ctx.globalAlpha = l.opacity ?? 1;
+        ctx.globalCompositeOperation = l.blend || 'source-over';
+        if (l.canvas instanceof HTMLCanvasElement) ctx.drawImage(l.canvas, dx,dy,dw,dh);
+        ctx.restore();
+      });
+      return c.toDataURL('image/jpeg', 0.82);
+    } catch (e) { return ''; }
+  }
+
+  bindTopbar() {
+    this.els.btnBackGallery?.addEventListener('click', async () => {
+      await this.saveProject(false);
+      this.showView('gallery');
+      await this.renderProjects();
+    });
+    this.els.projectName?.addEventListener('change', () => {
+      if (!this.project) return;
+      this.project.name = (this.els.projectName.value || 'Sem t?tulo').trim() || 'Sem t?tulo';
+      this.markDirty();
+    });
+
+    this.els.btnUndo?.addEventListener('click', () => this.undo());
+    this.els.btnRedo?.addEventListener('click', () => this.redo());
+    this.els.btnSave?.addEventListener('click', () => this.saveProject(true));
+    this.els.btnExport?.addEventListener('click', () => this.openExportModal());
+    this.els.btnAnimation?.addEventListener('click', () => this.animation?.open?.());
+    this.els.btnFit?.addEventListener('click', () => { this.renderer?.fitToView(); this.updateHUD(); });
+    this.els.btnZoomIn?.addEventListener('click', () => { this.renderer?.zoomBy(1.1); this.updateHUD(); });
+    this.els.btnZoomOut?.addEventListener('click', () => { this.renderer?.zoomBy(0.9); this.updateHUD(); });
+    this.els.zoomRange?.addEventListener('input', () => {
+      const z = (parseInt(this.els.zoomRange.value,10)||100)/100;
+      if (this.renderer) { this.renderer.camera.zoom = Math.min(20, Math.max(0.05, z)); this.renderer.requestRender(); this.updateHUD(); }
+    });
+
+    window.addEventListener('keydown', (e) => this.handleKey(e));
+    window.addEventListener('beforeunload', (e) => {
+      if (this._dirty) { e.preventDefault(); e.returnValue = ''; }
+    });
+  }
+
+  handleKey(e) {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable)) return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    const k = e.key.toLowerCase();
+    if (ctrl && k === 'z') { e.preventDefault(); e.shiftKey ? this.redo() : this.undo(); }
+    else if (ctrl && (k === 'y')) { e.preventDefault(); this.redo(); }
+    else if (ctrl && k === 's') { e.preventDefault(); this.saveProject(true); }
+    else if (ctrl && k === 'e') { e.preventDefault(); this.openExportModal(); }
+    else if (ctrl && k === 'o') { e.preventDefault(); this.els.openProjectInput?.click(); }
+    else if (ctrl && k === 'n') { e.preventDefault(); this.openNewProject(); }
+    else if (k === 'b') this.selectTool('brush');
+    else if (k === 'e' && !ctrl) this.selectTool('eraser');
+    else if (k === 'v') this.selectTool('move');
+    else if (k === 'g') this.selectTool('fill');
+    else if (k === 'i') this.selectTool('eyedropper');
+    else if (k === 's' && !ctrl) this.selectTool('smudge');
+    else if (k === 'r') this.selectTool('shape');
+    else if (k === 't' && !ctrl) this.selectTool('text');
+    else if (k === '[') this.adjustBrushSize(-2);
+    else if (k === ']') this.adjustBrushSize(2);
+  }
+
+  adjustBrushSize(delta) {
+    if (!this.brushes) return;
+    this.brushes.state.size = Math.max(1, Math.min(500, (this.brushes.state.size||10) + delta));
+    this.syncBrushControls();
+    this.updateHUD();
+  }
+
+  selectTool(tool) {
+    this.activeTool = tool;
+    this.$$('.tool').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
+    const names = {brush:'Pincel',eraser:'Borracha',smudge:'Smudge',fill:'Balde',eyedropper:'Conta-gotas',shape:'Forma',text:'Texto',move:'Mover'};
+    if (this.els.toolHint) this.els.toolHint.textContent = names[tool] || tool;
+    if (this.renderer?.canvas) this.renderer.canvas.style.cursor = (tool === 'move') ? 'grab' : 'crosshair';
+  }
+
+  bindToolRail() {
+    this.$$('.tool').forEach(btn => btn.addEventListener('click', () => this.selectTool(btn.dataset.tool)));
+    this.selectTool('brush');
+  }
+
+  bindBrushControls() {
+    const b = () => this.brushes?.state || {};
+    const sync = () => { this.brushes?.renderPreview?.(); this.markBrushDirty(); };
+    const bindRange = (id, key, outId, fmt=(v)=>v) => {
+      const el = this.els[id]; const out = this.els[outId];
+      if (!el) return;
+      el.addEventListener('input', () => {
+        let v = el.type === 'range' ? parseFloat(el.value) : el.value;
+        if (key === 'size' || key === 'opacity' || key === 'flow' || key === 'spacing' || key === 'hardness' || key === 'stabilization') {
+          if (key === 'opacity' || key === 'flow' || key === 'hardness') v = v/100;
         }
-        this._syncCanvasPreview();
+        if (this.brushes) this.brushes.state[key] = v;
+        if (out) out.textContent = fmt(el.value);
+        if (key === 'size' && this.els.brushSizeRail) this.els.brushSizeRail.value = String(this.brushes.state.size);
+        if (key === 'size' && this.els.brushSizeRailLabel) this.els.brushSizeRailLabel.textContent = String(Math.round(this.brushes.state.size));
+        sync();
+      });
+    };
+    bindRange('setSize','size','setSizeVal',(v)=>v);
+    bindRange('setOpacity','opacity','setOpacityVal',(v)=>v+'%');
+    bindRange('setFlow','flow','setFlowVal',(v)=>v+'%');
+    bindRange('setSpacing','spacing','setSpacingVal',(v)=>v+'%');
+    bindRange('setHardness','hardness','setHardnessVal',(v)=>v+'%');
+    bindRange('setStab','stabilization','setStabVal',(v)=>v+'%');
+    bindRange('setTexture','texture','setTextureVal',(v)=>v+'%');
+
+    this.els.brushSizeRail?.addEventListener('input', () => {
+      const v = parseFloat(this.els.brushSizeRail.value)||1;
+      if (this.brushes) this.brushes.state.size = v;
+      if (this.els.setSize) this.els.setSize.value = String(v);
+      if (this.els.setSizeVal) this.els.setSizeVal.textContent = String(Math.round(v));
+      if (this.els.brushSizeRailLabel) this.els.brushSizeRailLabel.textContent = String(Math.round(v));
+      sync();
+    });
+
+    this.els.setPressure?.addEventListener('change', () => { if (this.brushes) this.brushes.state.pressure = this.els.setPressure.checked; this.markBrushDirty(); });
+    this.els.setAlphaLock?.addEventListener('change', () => { this.markBrushDirty(); });
+    this.els.setClipping?.addEventListener('change', () => { this.markBrushDirty(); });
+
+    this.renderBrushList();
+    this.refreshBrushUI();
+  }
+
+  renderBrushList() {
+    const list = this.els.brushList;
+    if (!list || !this.brushes) return;
+    list.innerHTML = '';
+    this.brushes.presets.forEach(p => {
+      const btn = document.createElement('button');
+      btn.className = 'brush-item' + (this.brushes.state.presetId === p.id ? ' active':'');
+      btn.dataset.brushId = p.id;
+      btn.innerHTML = `<span class="brush-dot" style="background:${p.color || '#7aa2ff'}"></span><span class="name">${U.escape(p.name)}</span>`;
+      btn.addEventListener('click', () => {
+        this.brushes.applyPreset(p.id);
+        this.selectTool('brush');
+        this.refreshBrushUI();
+        this.renderBrushList();
+      });
+      list.appendChild(btn);
+    });
+  }
+
+  refreshBrushUI() {
+    const s = this.brushes?.state; if (!s) return;
+    const set = (id,val) => { const el=this.els[id]; if(el) el.value = String(val); };
+    set('setSize', s.size ?? 10);
+    set('setOpacity', Math.round((s.opacity ?? 1)*100));
+    set('setFlow', Math.round((s.flow ?? 1)*100));
+    set('setSpacing', Math.round((s.spacing ?? 0.1)*100));
+    set('setHardness', Math.round((s.hardness ?? 0.8)*100));
+    set('setStab', Math.round((s.stabilization ?? 0.15)*100));
+    set('setTexture', Math.round((s.texture ?? 0)*100));
+    if (this.els.setSizeVal) this.els.setSizeVal.textContent = String(Math.round(s.size ?? 10));
+    if (this.els.setOpacityVal) this.els.setOpacityVal.textContent = Math.round((s.opacity??1)*100)+'%';
+    if (this.els.setFlowVal) this.els.setFlowVal.textContent = Math.round((s.flow??1)*100)+'%';
+    if (this.els.setSpacingVal) this.els.setSpacingVal.textContent = Math.round((s.spacing??0.1)*100)+'%';
+    if (this.els.setHardnessVal) this.els.setHardnessVal.textContent = Math.round((s.hardness??0.8)*100)+'%';
+    if (this.els.setStabVal) this.els.setStabVal.textContent = Math.round((s.stabilization??0.15)*100)+'%';
+    if (this.els.setTextureVal) this.els.setTextureVal.textContent = Math.round((s.texture??0)*100)+'%';
+    if (this.els.setPressure) this.els.setPressure.checked = !!s.pressure;
+    if (this.els.brushSizeRail) this.els.brushSizeRail.value = String(Math.round(s.size ?? 10));
+    if (this.els.brushSizeRailLabel) this.els.brushSizeRailLabel.textContent = String(Math.round(s.size ?? 10));
+    this.brushes?.renderPreview?.();
+  }
+
+  markBrushDirty() {
+    if (this.project && this.brushes) this.project.brushState = { ...this.brushes.state };
+  }
+
+  bindColorUI() {
+    this.els.btnAddPalette?.addEventListener('click', () => { this.color?.addToPalette?.(this.color.primary); this.color?.refreshSwatches?.(); this.markDirty(); });
+    this.els.btnAddSwatch?.addEventListener('click', () => { this.color?.addToPalette?.(this.color.primary); this.color?.refreshSwatches?.(); this.markDirty(); });
+  }
+
+  bindPanels() {
+    // tabs / panel controls minimal
+    this.$$('.panel-toggle').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const panel = btn.closest('.panel');
+        panel?.classList.toggle('collapsed');
       });
     });
-    this.$('newBg')?.addEventListener('change', ()=>{
-      const v = this.$('newBg').value;
-      const pick = this.$('newBgColor');
-      if(pick) pick.style.display = v==='custom' ? 'inline-block' : 'none';
-      this._syncCanvasPreview();
+    this.$$('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+      const wrap = btn.closest('.tabs') || btn.parentElement;
+      wrap?.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      const target = btn.dataset.tab;
+      const panel = btn.closest('.panel, .panel-body, .sidebar, .inspector');
+      panel?.querySelectorAll('[data-tab-pane]').forEach(p => p.style.display = (p.dataset.tabPane===target ? '' : 'none'));
+    }));
+  }
+
+  bindLayersUI() {
+    this.els.btnAddLayer?.addEventListener('click', () => { this.layers?.addLayer?.(); this.animation?.captureFrame?.(); });
+    this.els.btnDeleteLayer?.addEventListener('click', () => { this.layers?.deleteActive?.(); });
+    this.els.btnDuplicateLayer?.addEventListener('click', () => { this.layers?.duplicateActive?.(); });
+    this.els.btnMoveLayerUp?.addEventListener('click', () => { this.layers?.moveActive?.(1); });
+    this.els.btnMoveLayerDown?.addEventListener('click', () => { this.layers?.moveActive?.(-1); });
+    this.els.btnMergeDown?.addEventListener('click', () => { this.layers?.mergeDown?.(); });
+    this.els.btnClearLayer?.addEventListener('click', () => { this.layers?.clearActive?.(); });
+    this.els.layerOpacity?.addEventListener('input', () => {
+      const l = this.layers?.getActive?.(); if (!l) return;
+      l.opacity = (parseInt(this.els.layerOpacity.value,10)||100)/100;
+      if (this.els.layerOpacityVal) this.els.layerOpacityVal.textContent = Math.round(l.opacity*100)+'%';
+      this.renderer?.requestRender();
+      this.markDirty();
     });
-    this.$('newBgColor')?.addEventListener('input', ()=> this._syncCanvasPreview());
-  };
-
-  P.createCanvasFromModal = async function(){
-    const name = (this.$('newProjectName')?.value || 'Sem t?tulo').trim() || 'Sem t?tulo';
-    let w = Math.floor(Number(this.$('newW')?.value||2048));
-    let h = Math.floor(Number(this.$('newH')?.value||2048));
-    const dpi = Math.max(36, Math.min(600, Math.floor(Number(this.$('newDpi')?.value||72))));
-    if(!Number.isFinite(w)||!Number.isFinite(h)||w<16||h<16||w>8000||h>8000){
-      this.toast('Dimens?es inv?lidas (16 a 8000 px).'); return;
-    }
-    const bgSel = this.$('newBg')?.value || '#ffffff';
-    let bg = bgSel;
-    if(bgSel === 'custom') bg = this.$('newBgColor')?.value || '#ffffff';
-    const preset = this._canvasPresets.find(p=>p.id===this._canvasSelected)?.name || 'Personalizado';
-    const p = ASP.createProject({
-      name, width:w, height:h, dpi, bgColor:bg, bgTransparent: bg==='transparent', presetName:preset
+    this.els.layerBlend?.addEventListener('change', () => {
+      const l = this.layers?.getActive?.(); if (!l) return;
+      l.blend = this.els.layerBlend.value;
+      this.renderer?.requestRender();
+      this.markDirty();
     });
-    p.folderId = this._activeFolder || null;
-    await ASP.Storage.saveProject(p);
-    this.closeModal('newProjectModal');
-    await this.openProject(p.id);
-    await this.refreshGallery();
-    this.toast('Canvas criado.');
-    if(this._importAfterCreate){ this._importAfterCreate=false; setTimeout(()=>this.els.importImageInput?.click(), 350); }
-  };
+  }
 
-  P.createProjectFromModal = async function(){
-    const name = this.$('newProjectName')?.value?.trim() || 'Sem t?tulo';
-    const w = parseInt(this.$('newW')?.value||2048,10);
-    const h = parseInt(this.$('newH')?.value||2048,10);
-    const bg = this.$('newBg')?.value || '#ffffff';
-    const preset = this.$('newPreset')?.value || 'Ilustra??o';
-    const folderId = this.$('newProjectFolder')?.value || this.activeFolder || null;
-    const p = ASP.makeProject({ name, width:U.clamp(w,16,8192), height:U.clamp(h,16,8192), bgColor:bg, preset, folderId });
-    await ASP.Storage.saveProject(p);
-    this.closeModal('newProjectModal');
-    await this.openProject(p.id);
-    this.toast('Canvas criado.');
-    if(this._pendingImportAfterCreate){
-      this._pendingImportAfterCreate = false;
-      setTimeout(()=> this.els.importImageInput?.click(), 150);
-    }
-  };
-  P.createCanvasFromModal = P.createProjectFromModal;
-  P.newProjectAction = function(){ this.openNewProject(); };
-  P.openProjectAction = function(){ this.els.openProjectInput?.click(); };
-  P.importImageAction = function(){
-    if(!this.project){
-      this._pendingImportAfterCreate = true;
-      this.openNewProject();
-      this.toast('Crie um canvas para receber a imagem.');
-      return;
-    }
-    this.els.importImageInput?.click();
-  };
+  bindExportModal() {
+    const modal = this.els.exportModal;
+    if (!modal) return;
+    const close = () => modal.style.display = 'none';
+    this.els.btnCloseExport?.addEventListener('click', close);
+    modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+    this.els.btnDoExport?.addEventListener('click', async () => {
+      await this.doExport();
+    });
+  }
 
+  openExportModal() {
+    if (!this.project) { this.toast('Nenhum projeto aberto.'); return; }
+    const modal = this.els.exportModal;
+    if (this.els.exportFormat) this.els.exportFormat.value = this.els.exportFormat.value || 'png';
+    if (modal) modal.style.display = 'flex';
+  }
+
+  async doExport() {
+    if (!this.project) return;
+    const format = this.els.exportFormat?.value || 'png';
+    const scale = Math.max(0.1, Math.min(4, parseFloat(this.els.exportScale?.value || '1') || 1));
+    const bgTransparent = !!this.els.exportTransparent?.checked;
+    try {
+      await ASP.Export.exportProject(this.project, { format, scale, transparent: bgTransparent, quality: 0.92, name: this.project.name || 'artstudio' });
+      this.toast('Exporta??o conclu?da.');
+    } catch (e) {
+      console.error(e);
+      this.toast('Falha ao exportar.');
+    }
+  }
+
+  bindAnimation() {
+    this.els.btnAnimPlay?.addEventListener('click', ()=> this.animation?.play?.());
+    this.els.btnAnimStop?.addEventListener('click', ()=> this.animation?.stop?.());
+    this.els.btnAddFrame?.addEventListener('click', ()=> this.animation?.addFrame?.());
+    this.els.btnDupFrame?.addEventListener('click', ()=> this.animation?.duplicateFrame?.());
+    this.els.btnDeleteFrame?.addEventListener('click', ()=> this.animation?.deleteFrame?.());
+    this.els.animFps?.addEventListener('input', ()=> {
+      const fps = parseInt(this.els.animFps.value,10)||12;
+      if (this.animation) this.animation.fps = fps;
+      if (this.els.animFpsLabel) this.els.animFpsLabel.textContent = fps + ' FPS';
+      this.markDirty();
+    });
+    this.els.btnAnimClose?.addEventListener('click', ()=> this.animation?.close?.());
+    this.els.animOnion?.addEventListener('change', ()=> { if(this.animation) this.animation.onion = !!this.els.animOnion.checked; this.renderer?.requestRender(); });
+  }
+
+  bindPointer() {
+    const canvas = this.els.overlayCanvas;
+    if (!canvas) return;
+    let drawing = false;
+    let last = null;
+    let panning = false;
+    let space = false;
+
+    window.addEventListener('keydown', (e)=>{ if(e.code==='Space') space=true; });
+    window.addEventListener('keyup', (e)=>{ if(e.code==='Space') space=false; });
+
+    const toWorld = (e) => this.renderer.screenToWorld(e.clientX, e.clientY);
+
+    const begin = (e) => {
+      if (!this.project) return;
+      canvas.setPointerCapture?.(e.pointerId);
+      const pt = toWorld(e);
+      if (space || this.activeTool === 'move' || e.button === 1) {
+        panning = true; last = { x:e.clientX, y:e.clientY }; return;
+      }
+      if (this.activeTool === 'eyedropper') {
+        this.pickColorAt(pt.x, pt.y);
+        return;
+      }
+      if (this.activeTool === 'fill') {
+        this.fillAt(Math.floor(pt.x), Math.floor(pt.y));
+        this.commitStroke();
+        return;
+      }
+      if (this.activeTool === 'text') {
+        this.placeTextAt(pt.x, pt.y);
+        return;
+      }
+      drawing = true;
+      last = pt;
+      this.drawing?.beginStroke?.(pt, e.pressure ?? 0.5, this.activeTool, this.brushes?.state);
+    };
+    const move = (e) => {
+      const pt = toWorld(e);
+      if (panning && last) {
+        const dx = e.clientX - last.x, dy = e.clientY - last.y;
+        this.renderer.camera.x += dx;
+        this.renderer.camera.y += dy;
+        last = {x:e.clientX,y:e.clientY};
+        this.renderer.requestRender();
+        this.updateHUD();
+        return;
+      }
+      if (this.renderer) {
+        this.renderer.cursor = pt;
+        this.renderer.requestRender();
+      }
+      if (!drawing) return;
+      this.drawing?.continueStroke?.(pt, e.pressure ?? 0.5);
+    };
+    const end = (e) => {
+      if (panning) { panning=false; last=null; return; }
+      if (!drawing) return;
+      drawing = false;
+      this.drawing?.endStroke?.();
+      this.commitStroke();
+    };
+
+    canvas.addEventListener('pointerdown', begin);
+    canvas.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+
+    // zoom with wheel
+    canvas.addEventListener('wheel', (e) => {
+      if (!this.renderer) return;
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      const before = this.renderer.screenToWorld(e.clientX, e.clientY);
+      this.renderer.camera.zoom = Math.min(20, Math.max(0.05, this.renderer.camera.zoom * factor));
+      const after = this.renderer.screenToWorld(e.clientX, e.clientY);
+      // keep point under cursor stable
+      const z = this.renderer.camera.zoom;
+      this.renderer.camera.x += (after.x - before.x) * z;
+      this.renderer.camera.y += (after.y - before.y) * z;
+      this.renderer.requestRender();
+      this.updateHUD();
+    }, { passive:false });
+
+    // touch pinch basic
+    let pinch = null;
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        const [a,b] = e.touches;
+        pinch = { d: Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY), z: this.renderer.camera.zoom };
+      }
+    }, {passive:false});
+    canvas.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && pinch) {
+        e.preventDefault();
+        const [a,b] = e.touches;
+        const d = Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY);
+        this.renderer.camera.zoom = Math.min(20, Math.max(0.05, pinch.z * (d/(pinch.d||d))));
+        this.renderer.requestRender(); this.updateHUD();
+      }
+    }, {passive:false});
+    canvas.addEventListener('touchend', ()=>{ pinch=null; }, {passive:true});
+  }
+
+  pickColorAt(x,y) {
+    if (!this.renderer || !this.project) return;
+    const c = this.renderer.compositePixel(Math.floor(x), Math.floor(y));
+    if (!c) return;
+    const hex = U.rgbaToHex(c[0],c[1],c[2],c[3]);
+    this.color?.setPrimary?.(hex);
+    this.toast('Cor capturada.');
+  }
+
+  fillAt(x,y) {
+    const layer = this.layers?.getActive?.();
+    if (!layer || layer.locked) { this.toast('Camada bloqueada.'); return; }
+    if (this.drawing?.floodFill) {
+      this.drawing.floodFill(layer, x, y, this.color?.primary || '#000000');
+    } else {
+      // fallback simple fill
+      const ctx = layer.canvas.getContext('2d');
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = this.color?.primary || '#000000';
+      ctx.fillRect(0,0,layer.canvas.width, layer.canvas.height);
+      ctx.restore();
+      this.renderer?.requestRender();
+    }
+    this.layers?.renderList?.();
+  }
+
+  placeTextAt(x,y) {
+    const text = window.prompt('Texto:');
+    if (!text) return;
+    const layer = this.layers?.getActive?.();
+    if (!layer || layer.locked) return;
+    const ctx = layer.canvas.getContext('2d');
+    const size = Math.max(12, (this.brushes?.state?.size || 24) * 2);
+    ctx.save();
+    ctx.fillStyle = this.color?.primary || '#ffffff';
+    ctx.font = `bold ${size}px sans-serif`;
+    ctx.textBaseline = 'top';
+    ctx.fillText(text, x, y);
+    ctx.restore();
+    this.renderer?.requestRender();
+    this.commitStroke();
+  }
+
+  commitStroke() {
+    if (!this.project) return;
+    this.history?.push?.();
+    this.renderer?.requestRender();
+    this.layers?.renderList?.();
+    this.animation?.captureFrame?.();
+    this.markDirty();
+  }
+
+  undo() { this.history?.undo?.(); this.layers?.renderList?.(); this.renderer?.requestRender(); this.markDirty(); }
+  redo() { this.history?.redo?.(); this.layers?.renderList?.(); this.renderer?.requestRender(); this.markDirty(); }
+
+  bindMisc() {
+    this.els.btnClearLayer && this.els.btnClearLayer.title = 'Limpar camada';
+  }
+
+  updateHUD() {
+    if (this.els.zoomLabel && this.renderer) this.els.zoomLabel.textContent = Math.round(this.renderer.camera.zoom * 100) + '%';
+    if (this.els.zoomRange && this.renderer) this.els.zoomRange.value = String(Math.round(this.renderer.camera.zoom * 100));
+    if (this.els.rotationLabel && this.renderer) this.els.rotationLabel.textContent = Math.round((this.renderer.camera.rotation||0)*180/Math.PI) + '?';
+    if (this.els.toolHint && !this.els.toolHint.textContent) this.els.toolHint.textContent = 'Pincel';
+  }
+
+  toast(msg) {
+    if (ASP.UI?.toast) { ASP.UI.toast(msg); return; }
+    let box = document.getElementById('toastBox');
+    if (!box) { box = document.createElement('div'); box.id='toastBox'; box.style.cssText='position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:99999;'; document.body.appendChild(box); }
+    const t = document.createElement('div');
+    t.textContent = msg;
+    t.style.cssText='background:#1e2128;color:#fff;padding:10px 14px;border-radius:10px;border:1px solid #333;box-shadow:0 8px 24px rgba(0,0,0,.35);font:13px sans-serif;opacity:.98;transition:opacity .2s';
+    box.appendChild(t);
+    setTimeout(()=>{ t.style.opacity='0'; setTimeout(()=>t.remove(),250); }, 1800);
+  }
+}
+
+window.ASP = window.ASP || {};
+ASP.UIController = UIController;
 })();

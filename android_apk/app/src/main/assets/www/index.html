@@ -276,101 +276,93 @@
 
   <!-- NEW PROJECT MODAL -->
   <div class="modal hidden" id="newProjectModal">
-    <div class="modal-card modal-canvas">
+    <div class="modal-card modal-new">
       <div class="modal-head">
         <div>
-          <h3>Novo desenho</h3>
-          <p class="modal-sub">Escolha um formato ou personalize seu canvas.</p>
+          <div class="modal-title">Novo desenho</div>
+          <div class="muted tiny">Cria??o de canvas estilo est?dio profissional.</div>
         </div>
         <button class="icon-btn" data-close-modal="newProjectModal" aria-label="Fechar">?</button>
       </div>
-      <div class="modal-body canvas-create-body">
-        <div class="canvas-create-left">
-          <div class="canvas-cat-tabs" id="canvasCatTabs">
-            <button class="cat-tab active" data-cat="illustration">Ilustra??o</button>
-            <button class="cat-tab" data-cat="print">Impress?o</button>
-            <button class="cat-tab" data-cat="social">Redes sociais</button>
-            <button class="cat-tab" data-cat="animation">Anima??o</button>
+      <div class="modal-body new-project-layout">
+        <div class="np-left">
+          <label class="field"><span>Nome</span><input id="npName" type="text" value="Novo desenho" maxlength="60" /></label>
+          <div class="canvas-cat-row">
+            <button class="canvas-cat active" data-cat="illustration">Ilustra??o</button>
+            <button class="canvas-cat" data-cat="comic">Quadrinhos</button>
+            <button class="canvas-cat" data-cat="print">Impress?o</button>
+            <button class="canvas-cat" data-cat="social">Redes sociais</button>
+            <button class="canvas-cat" data-cat="screen">Tela</button>
+            <button class="canvas-cat" data-cat="animation">Anima??o</button>
           </div>
-          <div class="preset-grid preset-grid-pro" id="presetGrid">
-            <!-- Ilustra??o -->
-            <button class="preset active" data-cat="illustration" data-w="2048" data-h="2048" data-dpi="300" data-name="Quadrado 1:1"><span class="preset-ico">?</span><span class="preset-name">Quadrado 1:1</span><small>2048 ? 2048</small></button>
-            <button class="preset" data-cat="illustration" data-w="1536" data-h="2048" data-dpi="300" data-name="Retrato 3:4"><span class="preset-ico">?</span><span class="preset-name">Retrato 3:4</span><small>1536 ? 2048</small></button>
-            <button class="preset" data-cat="illustration" data-w="2048" data-h="1536" data-dpi="300" data-name="Paisagem 4:3"><span class="preset-ico">?</span><span class="preset-name">Paisagem 4:3</span><small>2048 ? 1536</small></button>
-            <button class="preset" data-cat="illustration" data-w="1080" data-h="1920" data-dpi="300" data-name="Vertical 9:16"><span class="preset-ico">?</span><span class="preset-name">Vertical 9:16</span><small>1080 ? 1920</small></button>
-            <button class="preset" data-cat="illustration" data-w="1920" data-h="1080" data-dpi="300" data-name="Horizontal 16:9"><span class="preset-ico">?</span><span class="preset-name">Horizontal 16:9</span><small>1920 ? 1080</small></button>
-            <button class="preset" data-cat="illustration" data-w="1280" data-h="720" data-dpi="72" data-name="Tela HD"><span class="preset-ico">HD</span><span class="preset-name">Tela HD</span><small>1280 ? 720</small></button>
-            <button class="preset" data-cat="illustration" data-w="2560" data-h="1440" data-dpi="144" data-name="Tela 2K"><span class="preset-ico">2K</span><span class="preset-name">Tela 2K</span><small>2560 ? 1440</small></button>
-            <button class="preset" data-cat="illustration" data-w="3840" data-h="2160" data-dpi="300" data-name="Tela 4K"><span class="preset-ico">4K</span><span class="preset-name">Tela 4K</span><small>3840 ? 2160</small></button>
-            <button class="preset" data-cat="illustration" data-custom="1" data-w="1920" data-h="1080" data-dpi="300" data-name="Personalizado"><span class="preset-ico">?</span><span class="preset-name">Personalizado</span><small>Defina o tamanho</small></button>
-            <!-- Impress?o -->
-            <button class="preset" data-cat="print" data-w="2480" data-h="3508" data-dpi="300" data-name="A4"><span class="preset-ico">A4</span><span class="preset-name">A4</span><small>2480 ? 3508 (300 DPI)</small></button>
-            <button class="preset" data-cat="print" data-w="1748" data-h="2480" data-dpi="300" data-name="A5"><span class="preset-ico">A5</span><span class="preset-name">A5</span><small>1748 ? 2480 (300 DPI)</small></button>
-            <button class="preset" data-cat="print" data-w="3508" data-h="4961" data-dpi="300" data-name="A3"><span class="preset-ico">A3</span><span class="preset-name">A3</span><small>3508 ? 4961 (300 DPI)</small></button>
-            <button class="preset" data-cat="print" data-w="2550" data-h="3300" data-dpi="300" data-name="Carta"><span class="preset-ico">LT</span><span class="preset-name">Carta</span><small>2550 ? 3300 (300 DPI)</small></button>
-            <button class="preset" data-cat="print" data-custom="1" data-w="2480" data-h="3508" data-dpi="300" data-name="Impress?o personalizada"><span class="preset-ico">?</span><span class="preset-name">Personalizado</span><small>Para impress?o</small></button>
-            <!-- Redes sociais -->
-            <button class="preset" data-cat="social" data-w="1080" data-h="1080" data-dpi="72" data-name="Instagram Post"><span class="preset-ico">IG</span><span class="preset-name">Instagram Post</span><small>1080 ? 1080</small></button>
-            <button class="preset" data-cat="social" data-w="1080" data-h="1920" data-dpi="72" data-name="Instagram Story"><span class="preset-ico">IG</span><span class="preset-name">Instagram Story</span><small>1080 ? 1920</small></button>
-            <button class="preset" data-cat="social" data-w="1080" data-h="1920" data-dpi="72" data-name="TikTok"><span class="preset-ico">TT</span><span class="preset-name">TikTok</span><small>1080 ? 1920</small></button>
-            <button class="preset" data-cat="social" data-w="1280" data-h="720" data-dpi="72" data-name="YouTube Thumbnail"><span class="preset-ico">YT</span><span class="preset-name">YouTube Thumbnail</span><small>1280 ? 720</small></button>
-            <button class="preset" data-cat="social" data-w="1200" data-h="630" data-dpi="72" data-name="Facebook Post"><span class="preset-ico">FB</span><span class="preset-name">Facebook Post</span><small>1200 ? 630</small></button>
-            <!-- Anima??o -->
-            <button class="preset" data-cat="animation" data-w="1920" data-h="1080" data-dpi="72" data-name="Anima??o HD"><span class="preset-ico">?</span><span class="preset-name">Anima??o HD</span><small>1920 ? 1080</small></button>
-            <button class="preset" data-cat="animation" data-w="1080" data-h="1080" data-dpi="72" data-name="Anima??o Quadrada"><span class="preset-ico">?</span><span class="preset-name">Quadrado</span><small>1080 ? 1080</small></button>
-            <button class="preset" data-cat="animation" data-w="1280" data-h="720" data-dpi="72" data-name="Anima??o 720p"><span class="preset-ico">?</span><span class="preset-name">720p</span><small>1280 ? 720</small></button>
-            <button class="preset" data-cat="animation" data-custom="1" data-w="1920" data-h="1080" data-dpi="72" data-name="Anima??o personalizada"><span class="preset-ico">?</span><span class="preset-name">Personalizado</span><small>Para anima??o</small></button>
-          </div>
+          <div class="preset-grid" id="presetGrid"></div>
+          <div class="muted tiny">Dica: escolha um preset ou use tamanho personalizado.</div>
         </div>
-
-        <div class="canvas-create-right">
-          <div class="canvas-preview-wrap">
-            <div class="canvas-preview-label">Pr?-visualiza??o</div>
-            <div class="canvas-preview-box">
-              <div class="canvas-preview-paper" id="canvasPreviewPaper"><span id="canvasPreviewRatio">1:1</span></div>
-            </div>
-            <div class="canvas-preview-meta" id="canvasPreviewMeta">2048 ? 2048 px ? 300 DPI</div>
+        <div class="np-right">
+          <div class="subhead">Tamanho personalizado</div>
+          <div class="np-size-row">
+            <label class="field"><span>Largura</span><input id="npW" type="number" min="1" max="8000" value="2048" /></label>
+            <button id="btnSwapWH" class="btn ghost small" title="Trocar largura/altura">?</button>
+            <label class="field"><span>Altura</span><input id="npH" type="number" min="1" max="8000" value="2048" /></label>
           </div>
-
-          <div class="form-grid">
-            <label>Nome<input id="newProjectName" class="input" value="Novo Desenho" maxlength="60"/></label>
-            <label>Largura (px)<input id="newW" type="number" min="64" max="8192" value="2048" class="input"/></label>
-            <label>Altura (px)<input id="newH" type="number" min="64" max="8192" value="2048" class="input"/></label>
-            <label>DPI<input id="newDpi" type="number" min="36" max="600" value="300" class="input"/></label>
-            <label>Orienta??o
-              <div class="segmented" id="orientationSeg">
-                <button type="button" class="seg-btn" data-orient="portrait">Retrato</button>
-                <button type="button" class="seg-btn active" data-orient="square">Quadrado</button>
-                <button type="button" class="seg-btn" data-orient="landscape">Paisagem</button>
-              </div>
-            </label>
-            <label>Fundo
-              <div class="bg-choices" id="bgChoices">
-                <button type="button" class="bg-choice" data-bg="white" title="Branco"><span class="swatch sw-white"></span></button>
-                <button type="button" class="bg-choice" data-bg="black" title="Preto"><span class="swatch sw-black"></span></button>
-                <button type="button" class="bg-choice active" data-bg="transparent" title="Transparente"><span class="swatch sw-trans"></span></button>
-                <button type="button" class="bg-choice" data-bg="custom" title="Personalizado"><span class="swatch sw-custom" id="customBgSwatch"></span></button>
-                <input type="color" id="newBgColor" value="#f5f5f5" class="color-pick-hidden" aria-label="Cor de fundo"/>
-              </div>
-              <select id="newBg" class="input hidden">
-                <option value="transparent" selected>Transparente</option>
-                <option value="white">Branco</option>
-                <option value="black">Preto</option>
-                <option value="custom">Personalizado</option>
-              </select>
-            </label>
+          <div class="np-inline">
+            <label class="field"><span>Unidade</span><select id="npUnit"><option value="px" selected>px</option><option value="cm">cm</option><option value="in">in</option></select></label>
+            <label class="field"><span>DPI</span><input id="npDpi" type="number" min="72" max="600" value="300" /></label>
           </div>
-          <div class="muted tiny-note" id="canvasSizeNote">Limite seguro: at? 8192 px por lado (depende do dispositivo).</div>
+          <div class="orientation-seg" id="orientationSeg">
+            <button class="seg active" data-orient="portrait">Retrato</button>
+            <button class="seg" data-orient="landscape">Paisagem</button>
+            <button class="seg" data-orient="square">Quadrado</button>
+          </div>
+          <div class="subhead">Fundo</div>
+          <div class="bg-choices" id="bgChoices">
+            <button class="bg-choice active" data-bg="white"><span class="bg-swatch bg-white"></span><span>Branco</span></button>
+            <button class="bg-choice" data-bg="transparent"><span class="bg-swatch bg-checker"></span><span>Transparente</span></button>
+            <button class="bg-choice" data-bg="color"><span class="bg-swatch" id="bgColorSwatch" style="background:#1a1a1a"></span><span>Cor</span></button>
+            <input type="color" id="npBgColor" value="#1a1a1a" class="hidden" />
+          </div>
+          <div class="np-summary" id="npSummary">2048 ? 2048 px ? 300 DPI ? Branco</div>
         </div>
       </div>
       <div class="modal-foot">
         <button class="btn ghost" data-close-modal="newProjectModal" id="btnCancelNewProject">Cancelar</button>
-        <button class="btn primary" id="btnCreateProject">Criar Canvas</button>
+        <button class="btn primary" id="btnCreateProject">Criar desenho</button>
       </div>
     </div>
   </div>
 
-  <!-- EXPORT MODAL -->  <!-- EXPORT MODAL -->
+  <div class="modal hidden" id="folderModal">
+    <div class="modal-card modal-small">
+      <div class="modal-head">
+        <div class="modal-title">Nova pasta</div>
+        <button class="icon-btn" data-close-modal="folderModal" aria-label="Fechar">?</button>
+      </div>
+      <div class="modal-body">
+        <label class="field"><span>Nome da pasta</span><input id="folderNameInput" type="text" maxlength="40" placeholder="Ex: Personagens" /></label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" data-close-modal="folderModal" id="btnCancelFolder">Cancelar</button>
+        <button class="btn primary" id="btnCreateFolder">Criar pasta</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="openProjectModal">
+    <div class="modal-card modal-small">
+      <div class="modal-head">
+        <div class="modal-title">Abrir projeto</div>
+        <button class="icon-btn" data-close-modal="openProjectModal" aria-label="Fechar">?</button>
+      </div>
+      <div class="modal-body">
+        <input id="openProjectSearch" class="search-input" type="text" placeholder="Buscar projeto salvo..." />
+        <div class="open-project-list" id="openProjectList"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" data-close-modal="openProjectModal">Fechar</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal hidden" id="exportModal">
     <div class="modal-card small">
       <div class="modal-head">
