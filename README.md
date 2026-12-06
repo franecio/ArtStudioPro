@@ -1,4 +1,4 @@
-﻿# ArtStudio Pro
+﻿# ArtStudio Pro (v1.0.1)
 
 Plataforma profissional de desenho digital (web + APK Android).
 
@@ -36,3 +36,10 @@ gradlew.bat assembleDebug
 - `css/` - estilos
 - `js/` - lógica (core, storage, ui, drawing, brushes, layers, color, export)
 - `android_apk/` - wrapper WebView Android
+
+
+## Release 1.0.1
+- Galeria: abrir, renomear, duplicar, mover para pasta, excluir.
+- Novo desenho: modal completo (nome, tamanho, DPI, fundo, presets).
+- Android: WebView est?vel, MainActivity Java, fallback de erro.
+- APK release: ArtStudioPro-v1.0.1-release.apk
