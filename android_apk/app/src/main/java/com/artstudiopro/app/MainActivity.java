@@ -1,6 +1,15 @@
 package com.artstudiopro.app;
 
 import android.app.Activity;
+import android.app.DownloadManager;
+import android.content.Context;
+import android.os.Environment;
+import android.util.Base64;
+import android.webkit.DownloadListener;
+import android.webkit.MimeTypeMap;
+import android.webkit.URLUtil;
+import java.io.File;
+import java.io.FileOutputStream;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
@@ -15,6 +24,9 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
+import android.webkit.JavascriptInterface;
+import android.util.Base64;
+import android.os.Environment;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
@@ -53,6 +65,7 @@ public class MainActivity extends AppCompatActivity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setDatabaseEnabled(true);
 
+        webView.addJavascriptInterface(new AndroidSaver(), "AndroidSaver");
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -72,6 +85,14 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 // ignore subresource errors
+            }
+        });
+
+        webView.addJavascriptInterface(new AndroidSaver(), "AndroidSaver");
+        webView.setDownloadListener(new DownloadListener() {
+            @Override
+            public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimeType, long contentLength) {
+                handleDownload(url, mimeType);
             }
         });
 
@@ -170,5 +191,44 @@ public class MainActivity extends AppCompatActivity {
                 filePathCallback = null;
             }
         }
+    }
+
+    public class AndroidSaver {
+        @JavascriptInterface
+        public void saveBase64(String base64, String filename, String mime) {
+            saveBase64Internal(base64, filename, mime);
+        }
+    }
+
+    private void saveBase64Internal(String base64, String filename, String mime) {
+        try {
+            byte[] data = Base64.decode(base64, Base64.DEFAULT);
+            java.io.File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+            if (dir == null) dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (dir != null && !dir.exists()) dir.mkdirs();
+            String safe = (filename == null || filename.trim().isEmpty()) ? ("ArtStudioPro-" + System.currentTimeMillis() + ".png") : filename.replaceAll("[^a-zA-Z0-9._-]", "_");
+            java.io.File out = new java.io.File(dir, safe);
+            try (java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
+                fos.write(data);
+                fos.flush();
+            }
+            final String msg = "Salvo em Downloads: " + out.getName();
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show());
+        } catch (Exception e) {
+            final String msg = "Falha ao salvar: " + e.getMessage();
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show());
+        }
+    }
+
+    private void handleDownload(String url, String mimeType) {
+        String mime = (mimeType == null || mimeType.isEmpty()) ? "image/png" : mimeType;
+        String ext = mime.contains("jpeg") ? ".jpg" : (mime.contains("webp") ? ".webp" : ".png");
+        final String name = "artstudio-export-" + System.currentTimeMillis() + ext;
+        String data = url;
+        if (data != null && data.startsWith("data:")) {
+            int comma = data.indexOf(',');
+            if (comma >= 0) data = data.substring(comma + 1);
+        }
+        saveBase64Internal(data, name, mime);
     }
 }

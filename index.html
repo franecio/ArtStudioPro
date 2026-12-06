@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#111214" />
   <title>ArtStudio Pro</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#111318">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
@@ -173,52 +173,760 @@
             <div class="panel-body" id="panelBrushes">
               <div class="panel-subhead">
                 <span>Biblioteca</span>
-                <button class="tiny-btn" id="btnAddBrush">+</button>
+                <span class="muted-pill" id="brushCountLabel">0</span>
+                <button class="tiny-btn" id="btnResetBrushes" title="Restaurar padrão">↺</button>
+                <button class="tiny-btn" id="btnDuplicateBrush" title="Duplicar pincel">⧉</button>
+                <button class="tiny-btn" id="btnAddBrush" title="Novo pincel">+</button>
+              </div>
+              <div class="brush-browser">
+                <div class="brush-browser-top">
+                  <input id="brushSearch" class="input brush-search" placeholder="Buscar pincel..." />
+                  <button class="btn-icon tiny" id="btnFavBrushFilter" title="Mostrar favoritos">?</button>
+                </div>
+                <div class="brush-filter-row">
+                  <select id="brushCategory" class="input brush-category select mini">
+                    <option value="all">Todas categorias</option>
+                    <option value="favorites">Favoritos</option>
+                    <option value="Sketch">Sketch</option>
+                    <option value="Tinta">Tinta</option>
+                    <option value="Pintura">Pintura</option>
+                    <option value="Aquarela">Aquarela</option>
+                    <option value="Airbrush">Airbrush</option>
+                    <option value="Textura">Textura</option>
+                    <option value="FX">FX</option>
+                    <option value="Pixel">Pixel</option>
+                  </select>
+                  <div class="brush-count" id="brushCount">100</div>
+                </div>
+                <div class="brush-list" id="brushList"></div>
+              </div>
+              <div class="brush-settings">
+                <div class="setting-row"><span>Tamanho</span><input id="brushSize" type="range" min="1" max="200" value="8" /><span id="brushSizeValue">8</span></div>
+                <div class="setting-row"><span>Opacidade</span><input id="brushOpacity" type="range" min="1" max="100" value="100" /><span id="brushOpacityValue">100%</span></div>
+                <div class="setting-row"><span>Dureza</span><input id="brushHardness" type="range" min="0" max="100" value="80" /><span id="brushHardnessValue">80%</span></div>
+                <div class="setting-row"><span>Fluxo</span><input id="brushFlow" type="range" min="1" max="100" value="100" /><span id="brushFlowValue">100%</span></div>
+                <div class="setting-row"><span>Espa?amento</span><input id="brushSpacing" type="range" min="1" max="200" value="12" /><span id="brushSpacingValue">12%</span></div>
+                <div class="setting-row"><span>Estabiliza??o</span><input id="brushStabilization" type="range" min="0" max="100" value="20" /><span id="brushStabilizationValue">20</span></div>
+                <div class="brush-meta" id="brushMeta"></div>
+                <div class="brush-settings-actions">
+                  <button class="btn ghost small" id="btnFavoriteBrush">? Favoritar</button>
+                  <button class="btn ghost small" id="btnResetBrush">Reset</button>
+                </div>
+              </div>
+            </div>
+            
+            <div class="panel-block">
+              <div class="panel-subhead"><span>Pinc?is e ferramentas</span></div>
+              <div class="brush-browser">
+                <div class="brush-browser-top">
+                  <input id="brushSearch" class="input brush-search" placeholder="Buscar pincel..." />
+                  <div class="brush-count-row"><span id="brushCount">0</span> pinc?is</div>
+                </div>
+                <div class="brush-filter-row">
+                  <select id="brushCategory" class="input brush-category select mini">
+                    <option value="all">Todas categorias</option>
+                    <option value="favorites">Favoritos</option>
+                    <option value="Sketch">Sketch</option>
+                    <option value="Ink">Tinta</option>
+                    <option value="Paint">Pintura</option>
+                    <option value="Airbrush">Airbrush</option>
+                    <option value="Texture">Textura</option>
+                    <option value="Blend">Blend</option>
+                    <option value="FX">FX</option>
+                    <option value="Utility">Utilidade</option>
+                  </select>
+                  <div class="brush-browser-actions">
+                    <button id="btnFavoriteBrush" class="btn-ghost small" title="Favoritar pincel atual">? Favoritar</button>
+                    <button id="btnResetBrush" class="btn-ghost small" title="Resetar ajustes do pincel">Reset</button>
+                  </div>
+                </div>
+                <div class="brush-list" id="brushList"></div>
+                <div class="muted tiny" id="brushMeta" style="padding:6px 2px 2px;"></div>
+              </div>
+              <div class="brush-settings">
+                <div class="setting-row"><span>Tamanho</span><input id="brushSize" type="range" min="1" max="200" value="8" /><span id="brushSizeValue">8</span></div>
+                <div class="setting-row"><span>Opacidade</span><input id="brushOpacity" type="range" min="1" max="100" value="100" /><span id="brushOpacityValue">100%</span></div>
+                <div class="setting-row"><span>Dureza</span><input id="brushHardness" type="range" min="0" max="100" value="80" /><span id="brushHardnessValue">80%</span></div>
+                <div class="setting-row"><span>Espa?amento</span><input id="brushSpacing" type="range" min="1" max="100" value="12" /><span id="brushSpacingValue">12%</span></div>
+                <div class="setting-row"><span>Estabiliza??o</span><input id="brushStabilization" type="range" min="0" max="100" value="20" /><span id="brushStabilizationValue">20%</span></div>
+                <div class="setting-row"><span>Textura</span><input id="brushTexture" type="range" min="0" max="100" value="0" /><span id="brushTextureValue">0%</span></div>
+              </div>
+            </div>
+ng="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#111214" />
+  <title>ArtStudio Pro</title>
+  <meta name="theme-color" content="#111318">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- GALLERY / HOME -->
+    <section id="galleryView" class="gallery-view">
+      <header class="gallery-top">
+        <div class="gallery-brand">
+          <div class="brand-mark">A</div>
+          <div>
+            <div class="brand-name">ArtStudio Pro</div>
+            <div class="brand-sub">Estúdio profissional de desenho digital</div>
+          </div>
+        </div>
+        <div class="gallery-top-actions">
+          <button class="btn ghost" id="btnImportImageHome" title="Importar imagem">Importar imagem</button>
+          <button class="btn ghost" id="btnOpenProject" title="Abrir projeto .artpro">Abrir projeto</button>
+          <button class="btn ghost" id="btnNewFolder">Nova pasta</button>
+          <button class="btn primary" id="btnNewProject">+ Novo desenho</button>
+        </div>
+      </header>
+
+      <div class="gallery-toolbar">
+        <div class="segmented" id="galleryFilter">
+          <button class="seg active" data-filter="all">Recentes</button>
+          <button class="seg" data-filter="folder">Pastas</button>
+          <button class="seg" data-filter="allfiles">Todos</button>
+        </div>
+        <div class="gallery-search-wrap">
+          <input id="gallerySearch" class="input search" type="search" placeholder="Buscar projetos..." />
+        </div>
+      </div>
+
+      <div class="gallery-section">
+        <div class="section-title-row">
+          <h2>Projetos</h2>
+          <div class="muted" id="projectCountLabel">0 projetos</div>
+        </div>
+        <div id="projectsGrid" class="projects-grid">
+          <!-- cards injected -->
+        </div>
+        <div id="emptyGallery" class="empty-gallery hidden">
+          <div class="empty-icon">✦</div>
+          <h3>Comece um novo desenho</h3>
+          <p>Crie um canvas em branco ou importe uma imagem para editar.</p>
+          <button class="btn primary" id="btnNewProjectEmpty">Criar projeto</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- EDITOR -->
+    <section id="editorView" class="editor-view hidden">
+      <header class="editor-topbar">
+        <div class="top-left">
+          <button class="icon-btn" id="btnBackGallery" title="Galeria">⌂</button>
+          <div class="doc-title-wrap">
+            <input id="docTitle" class="doc-title" value="Sem título" maxlength="60" />
+            <div class="doc-meta" id="docMeta">0 x 0 px</div>
+          </div>
+        </div>
+        <div class="top-center">
+          <button class="icon-btn" id="btnUndo" title="Desfazer (Ctrl+Z)">↶</button>
+          <button class="icon-btn" id="btnRedo" title="Refazer (Ctrl+Y)">↷</button>
+          <div class="top-divider"></div>
+          <button class="icon-btn" id="btnToolMove" data-tool="move" title="Mover">✥</button>
+          <button class="icon-btn" id="btnToolTransform" data-tool="transform" title="Transformar (Livre)">▣</button>
+          <button class="icon-btn" id="btnToolSelectRect" data-tool="select-rect" title="Seleção retangular">▭</button>
+          <button class="icon-btn" id="btnToolSelectEllipse" data-tool="select-ellipse" title="Seleção elíptica">◯</button>
+          <button class="icon-btn" id="btnToolLasso" data-tool="lasso" title="Seleção livre">◌</button>
+          <div class="top-divider"></div>
+          <button class="icon-btn" id="btnSymmetry" title="Simetria">⌯</button>
+          <button class="icon-btn" id="btnGuides" title="Grade/Guias">#</button>
+        </div>
+        <div class="top-right">
+          <button class="chip" id="btnAnimation">Animação</button>
+          <button class="chip" id="btnExport">Exportar</button>
+          <button class="chip" id="btnShare">Salvar</button>
+          <button class="icon-btn" id="btnFullscreen" title="Tela cheia">⤢</button>
+        </div>
+      </header>
+
+      <div class="editor-main">
+        <!-- LEFT TOOL RAIL -->
+        <aside class="left-rail">
+          <div class="rail-group">
+            <button class="tool-btn active" data-tool="brush" id="toolBrush" title="Pincel (B)">
+              <svg viewBox="0 0 24 24" class="i"><path d="M14 4l6 6-8 8H6v-6l8-8z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 6l6 6" stroke="currentColor" stroke-width="1.7"/></svg>
+            </button>
+            <button class="tool-btn" data-tool="eraser" id="toolEraser" title="Borracha (E)">
+              <svg viewBox="0 0 24 24" class="i"><path d="M4 15l7-7 6 6-4 4H7l-3-3z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 8l6 6" stroke="currentColor" stroke-width="1.7"/></svg>
+            </button>
+            <button class="tool-btn" data-tool="smudge" id="toolSmudge" title="Misturador (M)">
+              <svg viewBox="0 0 24 24" class="i"><path d="M8 18c3 0 8-2 8-7 0-3-2-5-5-5-4 0-6 4-6 7 0 2 1 5 3 5z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+            </button>
+            <button class="tool-btn" data-tool="fill" id="toolFill" title="Preenchimento (G)">
+              <svg viewBox="0 0 24 24" class="i"><path d="M7 4l8 8-5 5a3 3 0 01-4 0l-1-1a3 3 0 010-4l5-5  -3-3z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M18 14s2 2 2 3a2 2 0 11-4 0c0-1 2-3 2-3z" fill="currentColor"/></svg>
+            </button>
+            <button class="tool-btn" data-tool="eyedropper" id="toolEyedropper" title="Conta-gotas (I)">
+              <svg viewBox="0 0 24 24" class="i"><path d="M14 5l5 5-2 2-1-1-5 5-3 1 1-3 5-5-1-1 1-3z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+            </button>
+            <button class="tool-btn" data-tool="shape" id="toolShape" title="Formas (S)">
+              <svg viewBox="0 0 24 24" class="i"><rect x="5" y="5" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+            </button>
+            <button class="tool-btn" data-tool="text" id="toolText" title="Texto (T)">
+              <svg viewBox="0 0 24 24" class="i"><path d="M6 7V5h12v2M12 5v14M9 19h6" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+            </button>
+          </div>
+
+          <div class="rail-spacer"></div>
+
+          <div class="rail-group">
+            <div class="color-swatch-wrap" id="colorSwatchWrap" title="Cor">
+              <button class="color-swatch" id="btnColorSwatch"></button>
+            </div>
+            <button class="tool-btn small" id="btnSwapColors" title="Trocar cores">⇄</button>
+          </div>
+
+          <div class="rail-group brush-size-rail">
+            <div class="slider-vertical-wrap">
+              <input id="brushSizeRail" type="range" min="1" max="300" value="8" orient="vertical" class="slider-vertical"/>
+            </div>
+            <div class="rail-label" id="brushSizeRailLabel">8</div>
+          </div>
+        </aside>
+
+        <!-- CANVAS STAGE -->
+        <main class="stage-wrap" id="stageWrap">
+          <div class="stage-top-info">
+            <div class="stage-pill" id="zoomLabel">100%</div>
+            <div class="stage-pill" id="rotationLabel">0°</div>
+            <div class="stage-pill muted-pill" id="canvasSizeLabel">2048 × 2048</div>
+            <div class="stage-pill muted-pill" id="toolHint">Pincel</div>
+          </div>
+          <div class="canvas-viewport" id="canvasViewport">
+            <div class="canvas-transform" id="canvasTransform">
+              <div class="canvas-stack" id="canvasStack" style="width:2048px;height:2048px;">
+                <canvas id="checkerCanvas" class="checker-canvas" width="2048" height="2048"></canvas>
+                <!-- layer canvases injected here -->
+                <div id="canvasStage" class="canvas-stage">
+              <canvas id="mainCanvas" class="main-canvas" width="2048" height="2048"></canvas>
+              <canvas id="overlayCanvas" class="overlay-canvas" width="2048" height="2048"></canvas>
+              </div>
+            </div>
+          </div>
+          <div class="stage-bottom">
+            <button class="mini-btn" id="btnZoomOut">−</button>
+            <input id="zoomRange" type="range" min="10" max="400" value="100" />
+            <button class="mini-btn" id="btnZoomIn">+</button>
+            <button class="mini-btn" id="btnResetView" title="Resetar visão">⟲</button>
+            <div class="stage-bottom-spacer"></div>
+            <button class="mini-btn" id="btnFlipH" title="Espelhar horizontal">⇋</button>
+            <button class="mini-btn" id="btnClearLayer" title="Limpar camada">⌧</button>
+          </div>
+        </main>
+
+        <!-- RIGHT PANELS -->
+        <aside class="right-rail">
+          <div class="panel-card">
+            <div class="panel-tabs">
+              <button class="panel-tab active" data-panel="brushes">Pincéis</button>
+              <button class="panel-tab" data-panel="color">Cor</button>
+            </div>
+            <div class="panel-body" id="panelBrushes">
+              <div class="panel-subhead">
+                <span>Biblioteca</span>
+                <span class="muted-pill" id="brushCountLabel">0</span>
+                <button class="tiny-btn" id="btnResetBrushes" title="Restaurar padrão">↺</button>
+                <button class="tiny-btn" id="btnDuplicateBrush" title="Duplicar pincel">⧉</button>
+                <button class="tiny-btn" id="btnAddBrush" title="Novo pincel">+</button>
+              </div>
+              <div class="brush-browser">
+                <input id="brushSearch" class="input brush-search" placeholder="Buscar pincel..." />
+                <div class="brush-filter-row">
+                  <select id="brushCategory" class="input brush-category select mini">
+                    <option value="all">Todas categorias</option>
+                    <option value="favorites">Favoritos</option>
+                  </select>
+                  <button class="tiny-btn" id="btnBrushFavOnly" title="Somente favoritos">?</button>
+                </div>
+                <div class="brush-count-row"><span id="brushCount" class="muted tiny">0 pinc?is</span><span class="muted tiny">cat?logo 1.0.2</span></div>
               </div>
               <div class="brush-list" id="brushList"></div>
               <div class="brush-settings">
-                <div class="setting-row"><label>Tamanho</label><span id="setSizeVal">8</span></div>
-                <input id="setSize" type="range" min="1" max="300" value="8" />
-                <div class="setting-row"><label>Opacidade</label><span id="setOpacityVal">100%</span></div>
-                <input id="setOpacity" type="range" min="1" max="100" value="100" />
+                <div class="setting-row"><label>Tamanho</label><span id="brushSizeValue">8</span></div>
+                <input id="brushSize" type="range" min="1" max="300" value="8" />
+                <div class="setting-row"><label>Opacidade</label><span id="brushOpacityValue">100%</span></div>
+                <input id="brushOpacity" type="range" min="1" max="100" value="100" />
                 <div class="setting-row"><label>Fluxo</label><span id="setFlowVal">100%</span></div>
                 <input id="setFlow" type="range" min="1" max="100" value="100" />
-                <div class="setting-row"><label>Estabilização</label><span id="setStabVal">18</span></div>
+                <div class="setting-row"><label>Estabiliza??o</label><span id="setStabVal">18</span></div>
                 <input id="setStab" type="range" min="0" max="100" value="18" />
-                <div class="setting-row"><label>Espaçamento</label><span id="setSpacingVal">12%</span></div>
+                <div class="setting-row"><label>Espa?amento</label><span id="setSpacingVal">12%</span></div>
                 <input id="setSpacing" type="range" min="1" max="100" value="12" />
-                <div class="setting-row"><label>Dureza</label><span id="setHardnessVal">80%</span></div>
-                <input id="setHardness" type="range" min="0" max="100" value="80" />
+                <div class="setting-row"><label>Dureza</label><span id="brushHardnessValue">80%</span></div>
+                <input id="brushHardness" type="range" min="0" max="100" value="80" />
                 <div class="setting-row"><label>Textura</label><span id="setTextureVal">0%</span></div>
                 <input id="setTexture" type="range" min="0" max="100" value="0" />
-                <label class="check-row"><input type="checkbox" id="setPressure" /> Sensibilidade à pressão</label>
-              </div>
-            </div>
-            <div class="panel-body hidden" id="panelColor">
-              <div class="color-wheel-wrap" style="position:relative">
-                <div id="primaryColorSwatch" class="primary-swatch" style="position:absolute;left:8px;top:8px;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:#7aa2ff;z-index:2"></div>
-                <button class="tiny-btn" id="btnEyedropper" style="position:absolute;right:8px;top:8px;z-index:2" title="Conta-gotas">??</button>
-                <canvas id="colorWheel" width="220" height="220" class="color-wheel"></canvas>
-                <canvas id="valueSquare" width="220" height="220" class="value-square hidden"></canvas>
-                <div id="svCursor" style="position:absolute;width:12px;height:12px;border:2px solid #fff;border-radius:50%;pointer-events:none;display:none"></div>
-              </div>
-              <div class="color-mode-row">
-                <button class="tiny-btn active" id="colorModeWheel">Roda</button>
-                <button class="tiny-btn" id="colorModeSquare">HSV</button>
-                <input id="hueRange" type="range" min="0" max="360" value="220" style="flex:1">
-              </div>
-              <div class="color-inputs">
-                <label>HEX <input id="colorHex" class="input mini" value="#7aa2ff" /></label>
-                <input id="hexInput" type="hidden" value="#7aa2ff" />
-                <div class="rgb-row">
-                  <label>R <input id="colorR" type="number" min="0" max="255" class="input mini" value="122"/></label>
-                  <label>G <input id="colorG" type="number" min="0" max="255" class="input mini" value="162"/></label>
-                  <label>B <input id="colorB" type="number" min="0" max="255" class="input mini" value="255"/></label>
+                <div class="setting-row">
+                  <button class="tiny-btn" id="btnFavoriteBrush" title="Favoritar pincel">? Favoritar</button>
+                  <button class="tiny-btn" id="btnResetBrush" title="Resetar pincel">Reset</button>
                 </div>
+              </div>
+              <div class="swatch-area">
                 <div class="muted tiny" id="rgbLabel">RGB(122,162,255)</div>
                 <div class="muted tiny" id="hsvLabel">HSV(220,52,100)</div>
               </div>
-              <div class="panel-subhead"><span>Recentes</span></div>
+              <div class="panel-subhead"><span></span></div>
+              <div class="swatch-row" id="recentColors"></div>
+              <div class="panel-subhead"><span>Paleta</span><button id="btnAddPalette" class="tiny-btn">+P</button><button id="btnAddSwatch" class="tiny-btn" id="btnAddPaletteColor">+</button></div>
+              <div class="swatch-row" id="paletteColors"></div>
+            </div>
+          </div>
+
+          <div class="panel-card layers-card">
+            <div class="panel-head">
+              <span>Camadas</span>
+              <div class="panel-head-actions">
+                <button class="tiny-btn" id="btnAddLayer" title="Nova camada">+</button>
+                <button class="tiny-btn" id="btnDuplicateLayer" title="Duplicar">⧉</button>
+                <button class="tiny-btn" id="btnMergeLayer" title="Mesclar abaixo">⤓</button>
+                <button class="tiny-btn danger" id="btnDeleteLayer" title="Excluir">🗑</button>
+              </div>
+            </div>
+            <div class="layer-blend-row">
+              <select id="layerBlend" class="input select">
+                <option value="source-over">Normal</option>
+                <option value="multiply">Multiply</option>
+                <option value="screen">Screen</option>
+                <option value="overlay">Overlay</option>
+                <option value="soft-light">Soft Light</option>
+                <option value="color-dodge">Color Dodge</option>
+                <option value="lighter">Add</option>
+              </select>
+              <div class="layer-opacity-wrap">
+                <input id="layerOpacity" type="range" min="0" max="100" value="100" />
+                <span id="layerOpacityVal">100%</span>
+              </div>
+            </div>
+            <div class="layers-list" id="layersList"></div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- ANIMATION TIMELINE -->
+      <div id="animationPanel" class="animation-panel hidden">
+        <div class="anim-left">
+          <button class="btn small" id="btnAnimPlay">Reproduzir</button>
+          <button class="btn small ghost" id="btnAnimStop">Parar</button>
+          <label class="anim-fps">FPS <span id="animFpsLabel">12</span> <input id="animFps" type="number" min="1" max="60" value="12" class="input mini"/></label>
+          <label class="check-row inline"><input type="checkbox" id="animOnion" checked /> Onion Skin</label>
+        </div>
+        <div class="anim-frames" id="animFrames" data-timeline="1"></div>
+        <div class="anim-right">
+          <button class="btn small ghost" id="btnAddFrame">+ Quadro</button>
+          <button class="btn small ghost" id="btnDupFrame">Duplicar</button>
+          <button class="btn small ghost danger-text" id="btnDeleteFrame">Remover</button>
+          <button class="btn small ghost" id="btnExportGif">Exportar GIF</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- NEW PROJECT MODAL -->
+  <div class="modal hidden" id="newProjectModal">
+    <div class="modal-card modal-new">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">Novo desenho</div>
+          <div class="muted tiny">Cria??o de canvas estilo est?dio profissional.</div>
+        </div>
+        <button class="icon-btn" data-close-modal="newProjectModal" aria-label="Fechar">?</button>
+      </div>
+      <div class="modal-body new-project-layout">
+        <div class="np-left">
+          <label class="field"><span>Nome</span><input id="npName" type="text" value="Novo desenho" maxlength="60" /></label>
+          <div class="canvas-cat-row">
+            <button class="canvas-cat active" data-cat="illustration">Ilustra??o</button>
+            <button class="canvas-cat" data-cat="comic">Quadrinhos</button>
+            <button class="canvas-cat" data-cat="print">Impress?o</button>
+            <button class="canvas-cat" data-cat="social">Redes sociais</button>
+            <button class="canvas-cat" data-cat="screen">Tela</button>
+            <button class="canvas-cat" data-cat="animation">Anima??o</button>
+          </div>
+          <div class="preset-grid" id="presetGrid"></div>
+          <div class="muted tiny">Dica: escolha um preset ou use tamanho personalizado.</div>
+        </div>
+        <div class="np-right">
+          <div class="subhead">Tamanho personalizado</div>
+          <div class="np-size-row">
+            <label class="field"><span>Largura</span><input id="npW" type="number" min="1" max="8000" value="2048" /></label>
+            <button id="btnSwapWH" class="btn ghost small" title="Trocar largura/altura">?</button>
+            <label class="field"><span>Altura</span><input id="npH" type="number" min="1" max="8000" value="2048" /></label>
+          </div>
+          <div class="np-inline">
+            <label class="field"><span>Unidade</span><select id="npUnit"><option value="px" selected>px</option><option value="cm">cm</option><option value="in">in</option></select></label>
+            <label class="field"><span>DPI</span><input id="npDpi" type="number" min="72" max="600" value="300" /></label>
+          </div>
+          <div class="orientation-seg" id="orientationSeg">
+            <button class="seg active" data-orient="portrait">Retrato</button>
+            <button class="seg" data-orient="landscape">Paisagem</button>
+            <button class="seg" data-orient="square">Quadrado</button>
+          </div>
+          <div class="subhead">Fundo</div>
+          <div class="bg-choices" id="bgChoices">
+            <button class="bg-choice active" data-bg="white"><span class="bg-swatch bg-white"></span><span>Branco</span></button>
+            <button class="bg-choice" data-bg="transparent"><span class="bg-swatch bg-checker"></span><span>Transparente</span></button>
+            <button class="bg-choice" data-bg="color"><span class="bg-swatch" id="bgColorSwatch" style="background:#1a1a1a"></span><span>Cor</span></button>
+            <input type="color" id="npBgColor" value="#1a1a1a" class="hidden" />
+          </div>
+          <div class="np-summary" id="npSummary">2048 ? 2048 px ? 300 DPI ? Branco</div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" data-close-modal="newProjectModal" id="btnCancelNewProject">Cancelar</button>
+        <button class="btn primary" id="btnCreateProject">Criar desenho</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="folderModal">
+    <div class="modal-card modal-small">
+      <div class="modal-head">
+        <div class="modal-title">Nova pasta</div>
+        <button class="icon-btn" data-close-modal="folderModal" aria-label="Fechar">?</button>
+      </div>
+      <div class="modal-body">
+        <label class="field"><span>Nome da pasta</span><input id="folderNameInput" type="text" maxlength="40" placeholder="Ex: Personagens" /></label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" data-close-modal="folderModal" id="btnCancelFolder">Cancelar</button>
+        <button class="btn primary" id="btnCreateFolder">Criar pasta</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="openProjectModal">
+    <div class="modal-card modal-small">
+      <div class="modal-head">
+        <div class="modal-title">Abrir projeto</div>
+        <button class="icon-btn" data-close-modal="openProjectModal" aria-label="Fechar">?</button>
+      </div>
+      <div class="modal-body">
+        <input id="openProjectSearch" class="search-input" type="text" placeholder="Buscar projeto salvo..." />
+        <div class="open-project-list" id="openProjectList"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" data-close-modal="openProjectModal">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="exportModal">
+    <div class="modal-card small">
+      <div class="modal-head">
+        <h3>Exportar</h3>
+        <button class="icon-btn" data-close-modal="exportModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid one">
+          <label>Formato
+            <select id="exportFormat" class="input">
+              <option value="png">PNG</option>
+              <option value="jpeg">JPG</option>
+              <option value="webp">WEBP</option>
+              <option value="artpro">Projeto ArtStudio (.artpro)</option>
+            </select>
+          </label>
+          <label>Qualidade (JPG/WEBP)<input id="exportQuality" type="range" min="0.1" max="1" step="0.05" value="0.92" /></label>
+          <label class="check-row"><input type="checkbox" id="exportMerged" checked /> Mesclar camadas (imagem)</label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" data-close-modal="exportModal">Cancelar</button>
+        <button class="btn primary" id="btnDoExport">Exportar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GUIDES MODAL -->
+  <div class="modal hidden" id="guidesModal">
+    <div class="modal-card small">
+      <div class="modal-head">
+        <h3>Grade e guias</h3>
+        <button class="icon-btn" data-close-modal="guidesModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="check-row"><input type="checkbox" id="toggleGrid" /> Mostrar grade</label>
+        <label>Tamanho da grade (px)<input id="gridSize" type="number" min="8" max="512" value="64" class="input"/></label>
+        <label class="check-row"><input type="checkbox" id="toggleSymmetry" /> Simetria vertical</label>
+        <label>Posição da simetria<input id="symmetryPos" type="range" min="0" max="100" value="50" /></label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn primary" data-close-modal="guidesModal">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="fileImportImage" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" />
+  <input type="file" id="fileOpenProject" accept=".artpro,application/json" class="hidden" />
+
+  <script src="./js/core.js"></script>
+  <script src="./js/storage.js"></script>
+  <script src="./js/history.js"></script>
+  <script src="./js/layers.js"></script>
+  <script src="./js/brushes.js"></script>
+  <script src="./js/drawing.js"></script>
+  <script src="./js/color.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/animation.js"></script>
+  <script src="./js/export.js"></script>
+  <script src="./js/main.js"></script>
+</body>
+</html            <div class="panel-block">
+              <div class="panel-subhead"><span>Pinc?is e ferramentas</span></div>
+              <div class="brush-browser">
+                <div class="brush-browser-top">
+                  <input id="brushSearch" class="input brush-search" placeholder="Buscar pincel..." />
+                  <div class="brush-count" id="brushCount">0</div>
+                </div>
+                <div class="brush-filter-row">
+                  <select id="brushCategory" class="input brush-category select mini">
+                    <option value="all">Todas categorias</option>
+                    <option value="favorites">Favoritos</option>
+                    <option value="Sketch">Sketch</option>
+                    <option value="Ink">Tinta</option>
+                    <option value="Paint">Pintura</option>
+                    <option value="Airbrush">Airbrush</option>
+                    <option value="Texture">Textura</option>
+                    <option value="Blend">Blend</option>
+                    <option value="FX">FX</option>
+                    <option value="Utility">Utilit?rios</option>
+                  </select>
+                  <div class="brush-browser-actions">
+                    <button id="btnFavoriteBrush" class="btn ghost tiny" title="Favoritar pincel atual">?</button>
+                    <button id="btnResetBrush" class="btn ghost tiny" title="Resetar pincel">Reset</button>
+                  </div>
+                </div>
+                <div class="muted tiny" id="brushMeta"></div>
+                <div class="brush-list" id="brushList"></div>
+              </div>
+              <div class="brush-settings">
+                <div class="setting-row"><span>Tamanho</span><input id="brushSize" type="range" min="1" max="200" value="8" /><span id="brushSizeValue">8 px</span></div>
+                <div class="setting-row"><span>Opacidade</span><input id="brushOpacity" type="range" min="1" max="100" value="100" /><span id="brushOpacityValue">100%</span></div>
+                <div class="setting-row"><span>Dureza</span><input id="brushHardness" type="range" min="0" max="100" value="80" /><span id="brushHardnessValue">80%</span></div>
+                <div class="setting-row"><span>Espa?amento</span><input id="brushSpacing" type="range" min="1" max="100" value="12" /><span id="brushSpacingValue">12%</span></div>
+                <div class="setting-row"><span>Fluxo</span><input id="brushFlow" type="range" min="1" max="100" value="100" /><span id="brushFlowValue">100%</span></div>
+                <div class="setting-row"><span>Estabiliza??o</span><input id="brushStabilization" type="range" min="0" max="100" value="20" /><span id="brushStabilizationValue">20</span></div>
+                <div class="muted tiny brush-hint">Dica: Shift = linha reta. Roda do mouse = tamanho.</div>
+              </div>
+            </div>
+            </div>ng="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#111214" />
+  <title>ArtStudio Pro</title>
+  <meta name="theme-color" content="#111318">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- GALLERY / HOME -->
+    <section id="galleryView" class="gallery-view">
+      <header class="gallery-top">
+        <div class="gallery-brand">
+          <div class="brand-mark">A</div>
+          <div>
+            <div class="brand-name">ArtStudio Pro</div>
+            <div class="brand-sub">Estúdio profissional de desenho digital</div>
+          </div>
+        </div>
+        <div class="gallery-top-actions">
+          <button class="btn ghost" id="btnImportImageHome" title="Importar imagem">Importar imagem</button>
+          <button class="btn ghost" id="btnOpenProject" title="Abrir projeto .artpro">Abrir projeto</button>
+          <button class="btn ghost" id="btnNewFolder">Nova pasta</button>
+          <button class="btn primary" id="btnNewProject">+ Novo desenho</button>
+        </div>
+      </header>
+
+      <div class="gallery-toolbar">
+        <div class="segmented" id="galleryFilter">
+          <button class="seg active" data-filter="all">Recentes</button>
+          <button class="seg" data-filter="folder">Pastas</button>
+          <button class="seg" data-filter="allfiles">Todos</button>
+        </div>
+        <div class="gallery-search-wrap">
+          <input id="gallerySearch" class="input search" type="search" placeholder="Buscar projetos..." />
+        </div>
+      </div>
+
+      <div class="gallery-section">
+        <div class="section-title-row">
+          <h2>Projetos</h2>
+          <div class="muted" id="projectCountLabel">0 projetos</div>
+        </div>
+        <div id="projectsGrid" class="projects-grid">
+          <!-- cards injected -->
+        </div>
+        <div id="emptyGallery" class="empty-gallery hidden">
+          <div class="empty-icon">✦</div>
+          <h3>Comece um novo desenho</h3>
+          <p>Crie um canvas em branco ou importe uma imagem para editar.</p>
+          <button class="btn primary" id="btnNewProjectEmpty">Criar projeto</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- EDITOR -->
+    <section id="editorView" class="editor-view hidden">
+      <header class="editor-topbar">
+        <div class="top-left">
+          <button class="icon-btn" id="btnBackGallery" title="Galeria">⌂</button>
+          <div class="doc-title-wrap">
+            <input id="docTitle" class="doc-title" value="Sem título" maxlength="60" />
+            <div class="doc-meta" id="docMeta">0 x 0 px</div>
+          </div>
+        </div>
+        <div class="top-center">
+          <button class="icon-btn" id="btnUndo" title="Desfazer (Ctrl+Z)">↶</button>
+          <button class="icon-btn" id="btnRedo" title="Refazer (Ctrl+Y)">↷</button>
+          <div class="top-divider"></div>
+          <button class="icon-btn" id="btnToolMove" data-tool="move" title="Mover">✥</button>
+          <button class="icon-btn" id="btnToolTransform" data-tool="transform" title="Transformar (Livre)">▣</button>
+          <button class="icon-btn" id="btnToolSelectRect" data-tool="select-rect" title="Seleção retangular">▭</button>
+          <button class="icon-btn" id="btnToolSelectEllipse" data-tool="select-ellipse" title="Seleção elíptica">◯</button>
+          <button class="icon-btn" id="btnToolLasso" data-tool="lasso" title="Seleção livre">◌</button>
+          <div class="top-divider"></div>
+          <button class="icon-btn" id="btnSymmetry" title="Simetria">⌯</button>
+          <button class="icon-btn" id="btnGuides" title="Grade/Guias">#</button>
+        </div>
+        <div class="top-right">
+          <button class="chip" id="btnAnimation">Animação</button>
+          <button class="chip" id="btnExport">Exportar</button>
+          <button class="chip" id="btnShare">Salvar</button>
+          <button class="icon-btn" id="btnFullscreen" title="Tela cheia">⤢</button>
+        </div>
+      </header>
+
+      <div class="editor-main">
+        <!-- LEFT TOOL RAIL -->
+        <aside class="left-rail">
+          <div class="rail-group">
+            <button class="tool-btn active" data-tool="brush" id="toolBrush" title="Pincel (B)">
+              <svg viewBox="0 0 24 24" class="i"><path d="M14 4l6 6-8 8H6v-6l8-8z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 6l6 6" stroke="currentColor" stroke-width="1.7"/></svg>
+            </button>
+            <button class="tool-btn" data-tool="eraser" id="toolEraser" title="Borracha (E)">
+              <svg viewBox="0 0 24 24" class="i"><path d="M4 15l7-7 6 6-4 4H7l-3-3z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 8l6 6" stroke="currentColor" stroke-width="1.7"/></svg>
+            </button>
+            <button class="tool-btn" data-tool="smudge" id="toolSmudge" title="Misturador (M)">
+              <svg viewBox="0 0 24 24" class="i"><path d="M8 18c3 0 8-2 8-7 0-3-2-5-5-5-4 0-6 4-6 7 0 2 1 5 3 5z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+            </button>
+            <button class="tool-btn" data-tool="fill" id="toolFill" title="Preenchimento (G)">
+              <svg viewBox="0 0 24 24" class="i"><path d="M7 4l8 8-5 5a3 3 0 01-4 0l-1-1a3 3 0 010-4l5-5  -3-3z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M18 14s2 2 2 3a2 2 0 11-4 0c0-1 2-3 2-3z" fill="currentColor"/></svg>
+            </button>
+            <button class="tool-btn" data-tool="eyedropper" id="toolEyedropper" title="Conta-gotas (I)">
+              <svg viewBox="0 0 24 24" class="i"><path d="M14 5l5 5-2 2-1-1-5 5-3 1 1-3 5-5-1-1 1-3z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+            </button>
+            <button class="tool-btn" data-tool="shape" id="toolShape" title="Formas (S)">
+              <svg viewBox="0 0 24 24" class="i"><rect x="5" y="5" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+            </button>
+            <button class="tool-btn" data-tool="text" id="toolText" title="Texto (T)">
+              <svg viewBox="0 0 24 24" class="i"><path d="M6 7V5h12v2M12 5v14M9 19h6" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+            </button>
+          </div>
+
+          <div class="rail-spacer"></div>
+
+          <div class="rail-group">
+            <div class="color-swatch-wrap" id="colorSwatchWrap" title="Cor">
+              <button class="color-swatch" id="btnColorSwatch"></button>
+            </div>
+            <button class="tool-btn small" id="btnSwapColors" title="Trocar cores">⇄</button>
+          </div>
+
+          <div class="rail-group brush-size-rail">
+            <div class="slider-vertical-wrap">
+              <input id="brushSizeRail" type="range" min="1" max="300" value="8" orient="vertical" class="slider-vertical"/>
+            </div>
+            <div class="rail-label" id="brushSizeRailLabel">8</div>
+          </div>
+        </aside>
+
+        <!-- CANVAS STAGE -->
+        <main class="stage-wrap" id="stageWrap">
+          <div class="stage-top-info">
+            <div class="stage-pill" id="zoomLabel">100%</div>
+            <div class="stage-pill" id="rotationLabel">0°</div>
+            <div class="stage-pill muted-pill" id="canvasSizeLabel">2048 × 2048</div>
+            <div class="stage-pill muted-pill" id="toolHint">Pincel</div>
+          </div>
+          <div class="canvas-viewport" id="canvasViewport">
+            <div class="canvas-transform" id="canvasTransform">
+              <div class="canvas-stack" id="canvasStack" style="width:2048px;height:2048px;">
+                <canvas id="checkerCanvas" class="checker-canvas" width="2048" height="2048"></canvas>
+                <!-- layer canvases injected here -->
+                <div id="canvasStage" class="canvas-stage">
+              <canvas id="mainCanvas" class="main-canvas" width="2048" height="2048"></canvas>
+              <canvas id="overlayCanvas" class="overlay-canvas" width="2048" height="2048"></canvas>
+              </div>
+            </div>
+          </div>
+          <div class="stage-bottom">
+            <button class="mini-btn" id="btnZoomOut">−</button>
+            <input id="zoomRange" type="range" min="10" max="400" value="100" />
+            <button class="mini-btn" id="btnZoomIn">+</button>
+            <button class="mini-btn" id="btnResetView" title="Resetar visão">⟲</button>
+            <div class="stage-bottom-spacer"></div>
+            <button class="mini-btn" id="btnFlipH" title="Espelhar horizontal">⇋</button>
+            <button class="mini-btn" id="btnClearLayer" title="Limpar camada">⌧</button>
+          </div>
+        </main>
+
+        <!-- RIGHT PANELS -->
+        <aside class="right-rail">
+          <div class="panel-card">
+            <div class="panel-tabs">
+              <button class="panel-tab active" data-panel="brushes">Pincéis</button>
+              <button class="panel-tab" data-panel="color">Cor</button>
+            </div>
+            <div class="panel-body" id="panelBrushes">
+              <div class="panel-subhead">
+                <span>Biblioteca</span>
+                <span class="muted-pill" id="brushCountLabel">0</span>
+                <button class="tiny-btn" id="btnResetBrushes" title="Restaurar padrão">↺</button>
+                <button class="tiny-btn" id="btnDuplicateBrush" title="Duplicar pincel">⧉</button>
+                <button class="tiny-btn" id="btnAddBrush" title="Novo pincel">+</button>
+              </div>
+              <div class="brush-browser">
+                <input id="brushSearch" class="input brush-search" placeholder="Buscar pincel..." />
+                <div class="brush-filter-row">
+                  <select id="brushCategory" class="input brush-category select mini">
+                    <option value="all">Todas categorias</option>
+                    <option value="favorites">Favoritos</option>
+                  </select>
+                  <button class="tiny-btn" id="btnBrushFavOnly" title="Somente favoritos">?</button>
+                </div>
+                <div class="brush-count-row"><span id="brushCount" class="muted tiny">0 pinc?is</span><span class="muted tiny">cat?logo 1.0.2</span></div>
+              </div>
+              <div class="brush-list" id="brushList"></div>
+              <div class="brush-settings">
+                <div class="setting-row"><label>Tamanho</label><span id="brushSizeValue">8</span></div>
+                <input id="brushSize" type="range" min="1" max="300" value="8" />
+                <div class="setting-row"><label>Opacidade</label><span id="brushOpacityValue">100%</span></div>
+                <input id="brushOpacity" type="range" min="1" max="100" value="100" />
+                <div class="setting-row"><label>Fluxo</label><span id="setFlowVal">100%</span></div>
+                <input id="setFlow" type="range" min="1" max="100" value="100" />
+                <div class="setting-row"><label>Estabiliza??o</label><span id="setStabVal">18</span></div>
+                <input id="setStab" type="range" min="0" max="100" value="18" />
+                <div class="setting-row"><label>Espa?amento</label><span id="setSpacingVal">12%</span></div>
+                <input id="setSpacing" type="range" min="1" max="100" value="12" />
+                <div class="setting-row"><label>Dureza</label><span id="brushHardnessValue">80%</span></div>
+                <input id="brushHardness" type="range" min="0" max="100" value="80" />
+                <div class="setting-row"><label>Textura</label><span id="setTextureVal">0%</span></div>
+                <input id="setTexture" type="range" min="0" max="100" value="0" />
+                <div class="setting-row">
+                  <button class="tiny-btn" id="btnFavoriteBrush" title="Favoritar pincel">? Favoritar</button>
+                  <button class="tiny-btn" id="btnResetBrush" title="Resetar pincel">Reset</button>
+                </div>
+              </div>
+              <div class="swatch-area">
+                <div class="muted tiny" id="rgbLabel">RGB(122,162,255)</div>
+                <div class="muted tiny" id="hsvLabel">HSV(220,52,100)</div>
+              </div>
+              <div class="panel-subhead"><span></span></div>
               <div class="swatch-row" id="recentColors"></div>
               <div class="panel-subhead"><span>Paleta</span><button id="btnAddPalette" class="tiny-btn">+P</button><button id="btnAddSwatch" class="tiny-btn" id="btnAddPaletteColor">+</button></div>
               <div class="swatch-row" id="paletteColors"></div>

@@ -1,175 +1,1404 @@
-/* ArtStudio Pro - brush engine */
-(() => {
-  'use strict';
-  const ASP = window.ASP;
-  const U = ASP.Utils;
-
-  const DEFAULT_BRUSHES = [
-    {id:'hb', name:'Lapis HB', category:'Desenho', kind:'pencil', size:4, opacity:0.9, flow:0.85, hardness:0.25, spacing:0.08, stabilization:8, texture:0.15, pressureSize:true, pressureOpacity:true, favorite:false},
-    {id:'2b', name:'Lapis 2B', category:'Desenho', kind:'pencil', size:6, opacity:0.92, flow:0.9, hardness:0.2, spacing:0.08, stabilization:8, texture:0.2, pressureSize:true, pressureOpacity:true, favorite:false},
-    {id:'4b', name:'Lapis 4B', category:'Desenho', kind:'pencil', size:10, opacity:0.95, flow:0.95, hardness:0.15, spacing:0.07, stabilization:8, texture:0.28, pressureSize:true, pressureOpacity:true, favorite:false},
-    {id:'6b', name:'Lapis 6B', category:'Desenho', kind:'pencil', size:16, opacity:1, flow:1, hardness:0.1, spacing:0.06, stabilization:10, texture:0.35, pressureSize:true, pressureOpacity:true, favorite:false},
-    {id:'pen-tech', name:'Caneta Tecnica', category:'Tinta', kind:'pen', size:3, opacity:1, flow:1, hardness:0.98, spacing:0.04, stabilization:4, texture:0, pressureSize:false, pressureOpacity:false, favorite:false},
-    {id:'ink', name:'Nanquin', category:'Tinta', kind:'ink', size:8, opacity:1, flow:1, hardness:0.85, spacing:0.05, stabilization:10, texture:0.02, pressureSize:true, pressureOpacity:false, favorite:false},
-    {id:'marker', name:'Marcador', category:'Pintura', kind:'marker', size:28, opacity:0.35, flow:0.55, hardness:0.9, spacing:0.06, stabilization:6, texture:0.02, pressureSize:false, pressureOpacity:false, favorite:false},
-    {id:'airbrush', name:'Aerografo', category:'Pintura', kind:'airbrush', size:80, opacity:0.18, flow:0.2, hardness:0.02, spacing:0.04, stabilization:12, texture:0, pressureSize:true, pressureOpacity:true, favorite:true},
-    {id:'water', name:'Aquarela', category:'Pintura', kind:'watercolor', size:48, opacity:0.35, flow:0.25, hardness:0.08, spacing:0.05, stabilization:14, texture:0.18, pressureSize:true, pressureOpacity:true, favorite:false},
-    {id:'oil', name:'Oleo', category:'Pintura', kind:'oil', size:30, opacity:0.9, flow:0.85, hardness:0.7, spacing:0.08, stabilization:6, texture:0.22, pressureSize:true, pressureOpacity:true, favorite:false},
-    {id:'chalk', name:'Giz', category:'Textura', kind:'chalk', size:26, opacity:0.75, flow:0.7, hardness:0.45, spacing:0.1, stabilization:6, texture:0.6, pressureSize:true, pressureOpacity:true, favorite:false},
-    {id:'charcoal', name:'Carvao', category:'Textura', kind:'charcoal', size:24, opacity:0.85, flow:0.8, hardness:0.2, spacing:0.08, stabilization:6, texture:0.55, pressureSize:true, pressureOpacity:true, favorite:false},
-    {id:'texture', name:'Textura', category:'Textura', kind:'texture', size:42, opacity:0.8, flow:0.75, hardness:0.55, spacing:0.12, stabilization:6, texture:0.9, pressureSize:true, pressureOpacity:true, favorite:false},
-    {id:'hair', name:'Cabelo', category:'Personagem', kind:'hair', size:10, opacity:0.85, flow:0.85, hardness:0.35, spacing:0.06, stabilization:18, texture:0.15, pressureSize:true, pressureOpacity:true, favorite:false},
-    {id:'smudge', name:'Misturador', category:'Ferramentas', kind:'smudge', size:28, opacity:0.6, flow:0.6, hardness:0.2, spacing:0.06, stabilization:10, texture:0.05, pressureSize:true, pressureOpacity:false, favorite:false},
-    {id:'eraser-soft', name:'Borracha Macia', category:'Ferramentas', kind:'eraser', size:30, opacity:1, flow:1, hardness:0.08, spacing:0.05, stabilization:4, texture:0, pressureSize:true, pressureOpacity:true, favorite:false},
-    {id:'eraser-hard', name:'Borracha Dura', category:'Ferramentas', kind:'eraser', size:20, opacity:1, flow:1, hardness:0.98, spacing:0.04, stabilization:2, texture:0, pressureSize:false, pressureOpacity:false, favorite:false}
-  ];
-
-  function makeTexture(kind){
-    const c = document.createElement('canvas');
-    c.width = c.height = 64;
-    const ctx = c.getContext('2d');
-    const img = ctx.createImageData(64,64);
-    const d = img.data;
-    for (let i=0;i<d.length;i+=4){
-      const n = Math.random()*255;
-      let a = 0;
-      if (kind==='watercolor') a = n > 210 ? (n-210)*4 : (n<40? 40:0);
-      else if (kind==='oil') a = n > 170 ? (n-120) : 20;
-      else if (kind==='chalk' || kind==='charcoal') a = n > 140 ? (n-100) : (Math.random()*40);
-      else if (kind==='hair') a = (i/4 % 64) % 3 === 0 ? 180 : 20;
-      else a = n > 160 ? n-80 : 25;
-      d[i]=255; d[i+1]=255; d[i+2]=255; d[i+3]=Math.max(0,Math.min(255,a));
-    }
-    ctx.putImageData(img,0,0);
-    return c;
+window.ASP = window.ASP || {};
+ASP.BRUSH_CATALOG = [
+  {
+    "id": "b001",
+    "name": "L?pis H",
+    "category": "Sketch",
+    "size": 1,
+    "opacity": 0.8,
+    "hardness": 0.1,
+    "spacing": 0.08,
+    "grain": 0.02,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b002",
+    "name": "L?pis HB",
+    "category": "Sketch",
+    "size": 2,
+    "opacity": 0.75,
+    "hardness": 0.15,
+    "spacing": 0.08,
+    "grain": 0.03,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b003",
+    "name": "L?pis 2B",
+    "category": "Sketch",
+    "size": 3,
+    "opacity": 0.65,
+    "hardness": 0.25,
+    "spacing": 0.08,
+    "grain": 0.05,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b004",
+    "name": "L?pis 4B",
+    "category": "Sketch",
+    "size": 5,
+    "opacity": 0.55,
+    "hardness": 0.35,
+    "spacing": 0.08,
+    "grain": 0.08,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b005",
+    "name": "L?pis 6B",
+    "category": "Sketch",
+    "size": 8,
+    "opacity": 0.45,
+    "hardness": 0.5,
+    "spacing": 0.08,
+    "grain": 0.12,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b006",
+    "name": "Grafite Suave",
+    "category": "Sketch",
+    "size": 4,
+    "opacity": 0.7,
+    "hardness": 0.2,
+    "spacing": 0.08,
+    "grain": 0.04,
+    "flow": 0.02,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b007",
+    "name": "Carv?o Fino",
+    "category": "Sketch",
+    "size": 3,
+    "opacity": 0.5,
+    "hardness": 0.4,
+    "spacing": 0.08,
+    "grain": 0.15,
+    "flow": 0.05,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b008",
+    "name": "Carv?o Grosso",
+    "category": "Sketch",
+    "size": 10,
+    "opacity": 0.35,
+    "hardness": 0.6,
+    "spacing": 0.08,
+    "grain": 0.25,
+    "flow": 0.08,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b009",
+    "name": "Esbo?o R?pido",
+    "category": "Sketch",
+    "size": 6,
+    "opacity": 0.6,
+    "hardness": 0.1,
+    "spacing": 0.08,
+    "grain": 0.02,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b010",
+    "name": "Rascunho",
+    "category": "Sketch",
+    "size": 2,
+    "opacity": 0.4,
+    "hardness": 0.2,
+    "spacing": 0.08,
+    "grain": 0.06,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b011",
+    "name": "Tra?o T?cnico",
+    "category": "Sketch",
+    "size": 1,
+    "opacity": 1.0,
+    "hardness": 0.0,
+    "spacing": 0.08,
+    "grain": 0.01,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b012",
+    "name": "Contorno Limpo",
+    "category": "Sketch",
+    "size": 3,
+    "opacity": 0.95,
+    "hardness": 0.05,
+    "spacing": 0.08,
+    "grain": 0.01,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b013",
+    "name": "Hachura",
+    "category": "Sketch",
+    "size": 2,
+    "opacity": 0.7,
+    "hardness": 0.3,
+    "spacing": 0.08,
+    "grain": 0.2,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b014",
+    "name": "Crosshatch",
+    "category": "Sketch",
+    "size": 2,
+    "opacity": 0.6,
+    "hardness": 0.35,
+    "spacing": 0.08,
+    "grain": 0.3,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b015",
+    "name": "Pontilhado",
+    "category": "Sketch",
+    "size": 1,
+    "opacity": 0.9,
+    "hardness": 0.1,
+    "spacing": 0.08,
+    "grain": 0.8,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b016",
+    "name": "Sombreado",
+    "category": "Sketch",
+    "size": 7,
+    "opacity": 0.3,
+    "hardness": 0.45,
+    "spacing": 0.08,
+    "grain": 0.1,
+    "flow": 0.03,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b017",
+    "name": "Detalhe Fino",
+    "category": "Sketch",
+    "size": 1,
+    "opacity": 0.9,
+    "hardness": 0.05,
+    "spacing": 0.08,
+    "grain": 0.01,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b018",
+    "name": "Gesture",
+    "category": "Sketch",
+    "size": 12,
+    "opacity": 0.35,
+    "hardness": 0.15,
+    "spacing": 0.08,
+    "grain": 0.03,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b019",
+    "name": "Caneta Fina",
+    "category": "Tinta",
+    "size": 2,
+    "opacity": 1.0,
+    "hardness": 0.0,
+    "spacing": 0.08,
+    "grain": 0.01,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b020",
+    "name": "Caneta M?dia",
+    "category": "Tinta",
+    "size": 4,
+    "opacity": 1.0,
+    "hardness": 0.0,
+    "spacing": 0.08,
+    "grain": 0.01,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b021",
+    "name": "Caneta Grossa",
+    "category": "Tinta",
+    "size": 8,
+    "opacity": 1.0,
+    "hardness": 0.0,
+    "spacing": 0.08,
+    "grain": 0.01,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b022",
+    "name": "Nanquim",
+    "category": "Tinta",
+    "size": 5,
+    "opacity": 0.95,
+    "hardness": 0.05,
+    "spacing": 0.08,
+    "grain": 0.02,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b023",
+    "name": "Tinta Seca",
+    "category": "Tinta",
+    "size": 6,
+    "opacity": 0.7,
+    "hardness": 0.35,
+    "spacing": 0.08,
+    "grain": 0.15,
+    "flow": 0.05,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b024",
+    "name": "Pincel Tinta",
+    "category": "Tinta",
+    "size": 10,
+    "opacity": 0.6,
+    "hardness": 0.25,
+    "spacing": 0.08,
+    "grain": 0.04,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b025",
+    "name": "Caligrafia",
+    "category": "Tinta",
+    "size": 7,
+    "opacity": 0.9,
+    "hardness": 0.1,
+    "spacing": 0.08,
+    "grain": 0.02,
+    "flow": 0.0,
+    "shape": "flat",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b026",
+    "name": "Marker",
+    "category": "Tinta",
+    "size": 14,
+    "opacity": 0.85,
+    "hardness": 0.05,
+    "spacing": 0.08,
+    "grain": 0.02,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b027",
+    "name": "Marker Chisel",
+    "category": "Tinta",
+    "size": 18,
+    "opacity": 0.8,
+    "hardness": 0.05,
+    "spacing": 0.08,
+    "grain": 0.02,
+    "flow": 0.0,
+    "shape": "flat",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b028",
+    "name": "Gel Pen",
+    "category": "Tinta",
+    "size": 3,
+    "opacity": 0.98,
+    "hardness": 0.02,
+    "spacing": 0.08,
+    "grain": 0.01,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b029",
+    "name": "Brush Pen",
+    "category": "Tinta",
+    "size": 12,
+    "opacity": 0.75,
+    "hardness": 0.2,
+    "spacing": 0.08,
+    "grain": 0.03,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b030",
+    "name": "Tinta Splatter",
+    "category": "Tinta",
+    "size": 9,
+    "opacity": 0.5,
+    "hardness": 0.7,
+    "spacing": 0.08,
+    "grain": 0.6,
+    "flow": 0.2,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b031",
+    "name": "Outline",
+    "category": "Tinta",
+    "size": 4,
+    "opacity": 1.0,
+    "hardness": 0.0,
+    "spacing": 0.08,
+    "grain": 0.0,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b032",
+    "name": "Liner Firme",
+    "category": "Tinta",
+    "size": 2,
+    "opacity": 1.0,
+    "hardness": 0.0,
+    "spacing": 0.08,
+    "grain": 0.0,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b033",
+    "name": "Tinta Aguada",
+    "category": "Tinta",
+    "size": 16,
+    "opacity": 0.35,
+    "hardness": 0.4,
+    "spacing": 0.08,
+    "grain": 0.05,
+    "flow": 0.1,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b034",
+    "name": "Bico de Pena",
+    "category": "Tinta",
+    "size": 3,
+    "opacity": 0.85,
+    "hardness": 0.15,
+    "spacing": 0.08,
+    "grain": 0.03,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 15,
+    "favorite": false
+  },
+  {
+    "id": "b035",
+    "name": "Acr?lico",
+    "category": "Pintura",
+    "size": 12,
+    "opacity": 0.85,
+    "hardness": 0.2,
+    "spacing": 0.08,
+    "grain": 0.04,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b036",
+    "name": "Acr?lico Seco",
+    "category": "Pintura",
+    "size": 14,
+    "opacity": 0.6,
+    "hardness": 0.5,
+    "spacing": 0.08,
+    "grain": 0.2,
+    "flow": 0.05,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b037",
+    "name": "?leo Base",
+    "category": "Pintura",
+    "size": 16,
+    "opacity": 0.75,
+    "hardness": 0.25,
+    "spacing": 0.08,
+    "grain": 0.05,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b038",
+    "name": "?leo Textura",
+    "category": "Pintura",
+    "size": 20,
+    "opacity": 0.65,
+    "hardness": 0.45,
+    "spacing": 0.08,
+    "grain": 0.15,
+    "flow": 0.08,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b039",
+    "name": "Gouache",
+    "category": "Pintura",
+    "size": 14,
+    "opacity": 0.8,
+    "hardness": 0.2,
+    "spacing": 0.08,
+    "grain": 0.03,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b040",
+    "name": "Guache Seco",
+    "category": "Pintura",
+    "size": 18,
+    "opacity": 0.55,
+    "hardness": 0.5,
+    "spacing": 0.08,
+    "grain": 0.25,
+    "flow": 0.05,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b041",
+    "name": "Impasto",
+    "category": "Pintura",
+    "size": 24,
+    "opacity": 0.7,
+    "hardness": 0.4,
+    "spacing": 0.08,
+    "grain": 0.1,
+    "flow": 0.1,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b042",
+    "name": "Esp?tula",
+    "category": "Pintura",
+    "size": 28,
+    "opacity": 0.9,
+    "hardness": 0.1,
+    "spacing": 0.08,
+    "grain": 0.0,
+    "flow": 0.0,
+    "shape": "flat",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b043",
+    "name": "Pintura Lisa",
+    "category": "Pintura",
+    "size": 20,
+    "opacity": 0.5,
+    "hardness": 0.15,
+    "spacing": 0.08,
+    "grain": 0.02,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b044",
+    "name": "Pincel Largo",
+    "category": "Pintura",
+    "size": 30,
+    "opacity": 0.6,
+    "hardness": 0.2,
+    "spacing": 0.08,
+    "grain": 0.03,
+    "flow": 0.0,
+    "shape": "flat",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b045",
+    "name": "Pincel Redondo",
+    "category": "Pintura",
+    "size": 10,
+    "opacity": 0.8,
+    "hardness": 0.15,
+    "spacing": 0.08,
+    "grain": 0.02,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b046",
+    "name": "Pincel Leque",
+    "category": "Pintura",
+    "size": 22,
+    "opacity": 0.55,
+    "hardness": 0.35,
+    "spacing": 0.08,
+    "grain": 0.35,
+    "flow": 0.0,
+    "shape": "flat",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b047",
+    "name": "Detalhe ?leo",
+    "category": "Pintura",
+    "size": 4,
+    "opacity": 0.9,
+    "hardness": 0.1,
+    "spacing": 0.08,
+    "grain": 0.01,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b048",
+    "name": "Blender Tinta",
+    "category": "Pintura",
+    "size": 18,
+    "opacity": 0.25,
+    "hardness": 0.2,
+    "spacing": 0.08,
+    "grain": 0.02,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b049",
+    "name": "Smudge Paint",
+    "category": "Pintura",
+    "size": 20,
+    "opacity": 0.3,
+    "hardness": 0.3,
+    "spacing": 0.08,
+    "grain": 0.05,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b050",
+    "name": "Tinta Espessa",
+    "category": "Pintura",
+    "size": 26,
+    "opacity": 0.85,
+    "hardness": 0.35,
+    "spacing": 0.08,
+    "grain": 0.08,
+    "flow": 0.05,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b051",
+    "name": "Velatura",
+    "category": "Pintura",
+    "size": 30,
+    "opacity": 0.18,
+    "hardness": 0.1,
+    "spacing": 0.08,
+    "grain": 0.02,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b052",
+    "name": "Glaze",
+    "category": "Pintura",
+    "size": 24,
+    "opacity": 0.22,
+    "hardness": 0.15,
+    "spacing": 0.08,
+    "grain": 0.03,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b053",
+    "name": "Aquarela Suave",
+    "category": "Aquarela",
+    "size": 22,
+    "opacity": 0.2,
+    "hardness": 0.2,
+    "spacing": 0.08,
+    "grain": 0.05,
+    "flow": 0.15,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b054",
+    "name": "Aquarela ?mida",
+    "category": "Aquarela",
+    "size": 30,
+    "opacity": 0.15,
+    "hardness": 0.35,
+    "spacing": 0.08,
+    "grain": 0.08,
+    "flow": 0.25,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b055",
+    "name": "Aquarela Seca",
+    "category": "Aquarela",
+    "size": 16,
+    "opacity": 0.35,
+    "hardness": 0.5,
+    "spacing": 0.08,
+    "grain": 0.2,
+    "flow": 0.05,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b056",
+    "name": "Lavagem",
+    "category": "Aquarela",
+    "size": 40,
+    "opacity": 0.12,
+    "hardness": 0.15,
+    "spacing": 0.08,
+    "grain": 0.03,
+    "flow": 0.2,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b057",
+    "name": "Borda ?gua",
+    "category": "Aquarela",
+    "size": 18,
+    "opacity": 0.3,
+    "hardness": 0.25,
+    "spacing": 0.08,
+    "grain": 0.06,
+    "flow": 0.12,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b058",
+    "name": "Mancha ?gua",
+    "category": "Aquarela",
+    "size": 28,
+    "opacity": 0.25,
+    "hardness": 0.6,
+    "spacing": 0.08,
+    "grain": 0.35,
+    "flow": 0.18,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b059",
+    "name": "Detalhe ?gua",
+    "category": "Aquarela",
+    "size": 6,
+    "opacity": 0.45,
+    "hardness": 0.15,
+    "spacing": 0.08,
+    "grain": 0.03,
+    "flow": 0.05,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b060",
+    "name": "Aquarela Textura",
+    "category": "Aquarela",
+    "size": 24,
+    "opacity": 0.28,
+    "hardness": 0.55,
+    "spacing": 0.08,
+    "grain": 0.3,
+    "flow": 0.1,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b061",
+    "name": "Ponta ?mida",
+    "category": "Aquarela",
+    "size": 12,
+    "opacity": 0.4,
+    "hardness": 0.25,
+    "spacing": 0.08,
+    "grain": 0.05,
+    "flow": 0.12,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b062",
+    "name": "Splash ?gua",
+    "category": "Aquarela",
+    "size": 35,
+    "opacity": 0.2,
+    "hardness": 0.75,
+    "spacing": 0.08,
+    "grain": 0.7,
+    "flow": 0.2,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b063",
+    "name": "Aer?grafo Macio",
+    "category": "Airbrush",
+    "size": 40,
+    "opacity": 0.12,
+    "hardness": 0.05,
+    "spacing": 0.08,
+    "grain": 0.01,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b064",
+    "name": "Aer?grafo M?dio",
+    "category": "Airbrush",
+    "size": 28,
+    "opacity": 0.2,
+    "hardness": 0.08,
+    "spacing": 0.08,
+    "grain": 0.02,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b065",
+    "name": "Aer?grafo Forte",
+    "category": "Airbrush",
+    "size": 20,
+    "opacity": 0.35,
+    "hardness": 0.1,
+    "spacing": 0.08,
+    "grain": 0.02,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b066",
+    "name": "Neblina",
+    "category": "Airbrush",
+    "size": 60,
+    "opacity": 0.08,
+    "hardness": 0.05,
+    "spacing": 0.08,
+    "grain": 0.01,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b067",
+    "name": "Brilho Suave",
+    "category": "Airbrush",
+    "size": 35,
+    "opacity": 0.15,
+    "hardness": 0.05,
+    "spacing": 0.08,
+    "grain": 0.01,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b068",
+    "name": "Sombra Suave",
+    "category": "Airbrush",
+    "size": 45,
+    "opacity": 0.1,
+    "hardness": 0.05,
+    "spacing": 0.08,
+    "grain": 0.01,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b069",
+    "name": "Spray Fino",
+    "category": "Airbrush",
+    "size": 18,
+    "opacity": 0.25,
+    "hardness": 0.4,
+    "spacing": 0.08,
+    "grain": 0.5,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b070",
+    "name": "Spray Grosso",
+    "category": "Airbrush",
+    "size": 30,
+    "opacity": 0.2,
+    "hardness": 0.6,
+    "spacing": 0.08,
+    "grain": 0.7,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b071",
+    "name": "Giz",
+    "category": "Textura",
+    "size": 10,
+    "opacity": 0.6,
+    "hardness": 0.55,
+    "spacing": 0.08,
+    "grain": 0.35,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b072",
+    "name": "Pastel",
+    "category": "Textura",
+    "size": 14,
+    "opacity": 0.55,
+    "hardness": 0.45,
+    "spacing": 0.08,
+    "grain": 0.25,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b073",
+    "name": "Pastel Seco",
+    "category": "Textura",
+    "size": 18,
+    "opacity": 0.4,
+    "hardness": 0.6,
+    "spacing": 0.08,
+    "grain": 0.4,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b074",
+    "name": "L?pis Cera",
+    "category": "Textura",
+    "size": 8,
+    "opacity": 0.7,
+    "hardness": 0.35,
+    "spacing": 0.08,
+    "grain": 0.2,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b075",
+    "name": "Risque",
+    "category": "Textura",
+    "size": 6,
+    "opacity": 0.65,
+    "hardness": 0.5,
+    "spacing": 0.08,
+    "grain": 0.5,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b076",
+    "name": "Grain",
+    "category": "Textura",
+    "size": 12,
+    "opacity": 0.5,
+    "hardness": 0.65,
+    "spacing": 0.08,
+    "grain": 0.45,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b077",
+    "name": "Noise",
+    "category": "Textura",
+    "size": 10,
+    "opacity": 0.45,
+    "hardness": 0.75,
+    "spacing": 0.08,
+    "grain": 0.7,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b078",
+    "name": "Canvas",
+    "category": "Textura",
+    "size": 20,
+    "opacity": 0.35,
+    "hardness": 0.55,
+    "spacing": 0.08,
+    "grain": 0.35,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b079",
+    "name": "Papel",
+    "category": "Textura",
+    "size": 16,
+    "opacity": 0.3,
+    "hardness": 0.5,
+    "spacing": 0.08,
+    "grain": 0.3,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b080",
+    "name": "Dry Brush",
+    "category": "Textura",
+    "size": 14,
+    "opacity": 0.5,
+    "hardness": 0.6,
+    "spacing": 0.08,
+    "grain": 0.4,
+    "flow": 0.05,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b081",
+    "name": "Rastro",
+    "category": "Textura",
+    "size": 18,
+    "opacity": 0.4,
+    "hardness": 0.5,
+    "spacing": 0.08,
+    "grain": 0.25,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b082",
+    "name": "Fibra",
+    "category": "Textura",
+    "size": 9,
+    "opacity": 0.55,
+    "hardness": 0.45,
+    "spacing": 0.08,
+    "grain": 0.35,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b083",
+    "name": "Glow",
+    "category": "FX",
+    "size": 30,
+    "opacity": 0.25,
+    "hardness": 0.05,
+    "spacing": 0.08,
+    "grain": 0.01,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b084",
+    "name": "Neon",
+    "category": "FX",
+    "size": 8,
+    "opacity": 0.9,
+    "hardness": 0.05,
+    "spacing": 0.08,
+    "grain": 0.01,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b085",
+    "name": "Fa?sca",
+    "category": "FX",
+    "size": 6,
+    "opacity": 0.8,
+    "hardness": 0.6,
+    "spacing": 0.08,
+    "grain": 0.8,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b086",
+    "name": "Fuma?a",
+    "category": "FX",
+    "size": 45,
+    "opacity": 0.12,
+    "hardness": 0.2,
+    "spacing": 0.08,
+    "grain": 0.1,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b087",
+    "name": "Nuvem",
+    "category": "FX",
+    "size": 55,
+    "opacity": 0.1,
+    "hardness": 0.25,
+    "spacing": 0.08,
+    "grain": 0.12,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b088",
+    "name": "Estrela",
+    "category": "FX",
+    "size": 10,
+    "opacity": 0.9,
+    "hardness": 0.4,
+    "spacing": 0.08,
+    "grain": 0.9,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b089",
+    "name": "Brilho Duro",
+    "category": "FX",
+    "size": 12,
+    "opacity": 0.85,
+    "hardness": 0.05,
+    "spacing": 0.08,
+    "grain": 0.02,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b090",
+    "name": "Energia",
+    "category": "FX",
+    "size": 14,
+    "opacity": 0.7,
+    "hardness": 0.35,
+    "spacing": 0.08,
+    "grain": 0.25,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b091",
+    "name": "Part?cula",
+    "category": "FX",
+    "size": 5,
+    "opacity": 0.75,
+    "hardness": 0.7,
+    "spacing": 0.08,
+    "grain": 0.95,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b092",
+    "name": "Rastro Luz",
+    "category": "FX",
+    "size": 18,
+    "opacity": 0.5,
+    "hardness": 0.15,
+    "spacing": 0.08,
+    "grain": 0.05,
+    "flow": 0.0,
+    "shape": "round",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b093",
+    "name": "Pixel 1px",
+    "category": "Pixel",
+    "size": 1,
+    "opacity": 1.0,
+    "hardness": 0.0,
+    "spacing": 1.0,
+    "grain": 0.0,
+    "flow": 0.0,
+    "shape": "pixel",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b094",
+    "name": "Pixel 2px",
+    "category": "Pixel",
+    "size": 2,
+    "opacity": 1.0,
+    "hardness": 0.0,
+    "spacing": 1.0,
+    "grain": 0.0,
+    "flow": 0.0,
+    "shape": "pixel",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b095",
+    "name": "Pixel 4px",
+    "category": "Pixel",
+    "size": 4,
+    "opacity": 1.0,
+    "hardness": 0.0,
+    "spacing": 1.0,
+    "grain": 0.0,
+    "flow": 0.0,
+    "shape": "pixel",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b096",
+    "name": "Pixel 8px",
+    "category": "Pixel",
+    "size": 8,
+    "opacity": 1.0,
+    "hardness": 0.0,
+    "spacing": 1.0,
+    "grain": 0.0,
+    "flow": 0.0,
+    "shape": "pixel",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b097",
+    "name": "Pixel Dither",
+    "category": "Pixel",
+    "size": 2,
+    "opacity": 0.8,
+    "hardness": 0.3,
+    "spacing": 1.0,
+    "grain": 0.5,
+    "flow": 0.0,
+    "shape": "pixel",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b098",
+    "name": "Pixel Suave",
+    "category": "Pixel",
+    "size": 3,
+    "opacity": 0.7,
+    "hardness": 0.1,
+    "spacing": 1.0,
+    "grain": 0.1,
+    "flow": 0.0,
+    "shape": "pixel",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b099",
+    "name": "Pixel Sombra",
+    "category": "Pixel",
+    "size": 4,
+    "opacity": 0.5,
+    "hardness": 0.2,
+    "spacing": 1.0,
+    "grain": 0.2,
+    "flow": 0.0,
+    "shape": "pixel",
+    "stabilization": 8,
+    "favorite": false
+  },
+  {
+    "id": "b100",
+    "name": "Pixel Outline",
+    "category": "Pixel",
+    "size": 1,
+    "opacity": 1.0,
+    "hardness": 0.0,
+    "spacing": 1.0,
+    "grain": 0.0,
+    "flow": 0.0,
+    "shape": "pixel",
+    "stabilization": 8,
+    "favorite": false
   }
-
-  class BrushEngine {
-    constructor(state){
-      this.state = state;
-      this.brushes = DEFAULT_BRUSHES.map(b=>({ ...b }));
-      this.activeId = this.brushes[0].id;
-      this.textures = {};
-      this._strokeCarry = 0;
-    }
-    list(){ return this.brushes; }
-    get(id){ return this.brushes.find(b=>b.id===id) || null; }
-    getActive(){ return this.get(this.activeId) || this.brushes[0]; }
-    setActive(id){ if(this.get(id)) this.activeId = id; return this.getActive(); }
-    categories(){
-      const cats = ['Favoritos'];
-      for(const b of this.brushes){ if(!cats.includes(b.category)) cats.push(b.category); }
-      return cats;
-    }
-    createCustom(base){
-      const src = base || this.getActive();
-      const b = { ...src, id: U.uid('brush'), name: (src.name||'Pincel') + ' copia', favorite:false };
-      this.brushes.push(b);
-      this.activeId = b.id;
-      return b;
-    }
-    updateActive(patch){
-      const b = this.getActive();
-      if(!b) return null;
-      Object.assign(b, patch);
-      return b;
-    }
-    getTexture(brush){
-      const k = brush.kind || 'generic';
-      if(!this.textures[k]) this.textures[k] = makeTexture(k);
-      return this.textures[k];
-    }
-    getBrush(brushId){ return this.get(brushId) || this.getActive(); }
-
-    dab(ctx, x, y, brush, color, pressure=1, erase=false){
-      const p = U.clamp(pressure ?? 1, 0.01, 1);
-      const size = Math.max(0.5, brush.size * (brush.pressureSize ? (0.25 + p*0.95) : 1));
-      const flow = U.clamp(brush.flow ?? 1, 0.01, 1);
-      const baseAlpha = U.clamp((brush.opacity ?? 1) * flow * (brush.pressureOpacity ? (0.15 + p*0.95) : 1), 0.01, 1);
-      ctx.save();
-      ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
-      const alpha = erase ? baseAlpha : baseAlpha;
-      const rgba = U.hexToRgba(color, alpha);
-      if (brush.kind === 'airbrush' || (brush.hardness ?? 0.5) < 0.2){
-        const g = ctx.createRadialGradient(x,y,0,x,y,size/2);
-        g.addColorStop(0, rgba);
-        g.addColorStop(Math.max(0.05, brush.hardness ?? 0.05), U.hexToRgba(color, alpha*0.65));
-        g.addColorStop(1, U.hexToRgba(color, 0));
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(x,y,size/2,0,Math.PI*2); ctx.fill();
-      } else {
-        const r = size/2;
-        const hardness = U.clamp(brush.hardness ?? 0.8, 0.01, 1);
-        const inner = r * hardness;
-        const g = ctx.createRadialGradient(x,y, inner, x,y, r);
-        g.addColorStop(0, rgba);
-        g.addColorStop(1, U.hexToRgba(color, (brush.kind==='marker' ? alpha*0.2 : 0)));
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
-        if ((brush.texture||0) > 0.01 && brush.kind !== 'marker'){
-          ctx.save();
-          ctx.globalAlpha = alpha * (brush.texture) * 0.35;
-          const tex = this.getTexture(brush);
-          ctx.drawImage(tex, x-r, y-r, size, size);
-          ctx.restore();
-        }
-        if (brush.kind==='pencil' || brush.kind==='charcoal' || brush.kind==='chalk'){
-          ctx.globalAlpha = alpha * 0.25;
-          const grains = Math.max(2, Math.floor(size*0.6));
-          for(let i=0;i<grains;i++){
-            const a = Math.random()*Math.PI*2;
-            const rr = Math.random()*r;
-            ctx.fillStyle = U.hexToRgba(color, alpha*(0.2+Math.random()*0.4));
-            ctx.fillRect(x+Math.cos(a)*rr, y+Math.sin(a)*rr, 1, 1);
-          }
-        }
-        if (brush.kind==='hair'){
-          ctx.strokeStyle = U.hexToRgba(color, alpha*0.7);
-          ctx.lineWidth = Math.max(0.5, size*0.08);
-          for(let i=0;i<4;i++){
-            const ang = (Math.random()-0.5)*0.8;
-            const len = r*(0.6+Math.random()*0.8);
-            ctx.beginPath();
-            ctx.moveTo(x - Math.cos(ang)*len*0.3, y - Math.sin(ang)*len*0.3);
-            ctx.lineTo(x + Math.cos(ang)*len, y + Math.sin(ang)*len);
-            ctx.stroke();
-          }
-        }
-      }
-      ctx.restore();
-    }
-
-    stroke(ctx, points, brush, color, pressure=1, erase=false){
-      if (!points || !points.length) return;
-      const b = brush || this.getActive();
-      const spacing = Math.max(0.5, (b.size || 4) * U.clamp(b.spacing ?? 0.08, 0.01, 1));
-      if (points.length === 1){
-        this.dab(ctx, points[0].x, points[0].y, b, color, points[0].p ?? pressure, erase);
-        return;
-      }
-      let carry = 0;
-      for (let i=1;i<points.length;i++){
-        const a = points[i-1], pt = points[i];
-        const dx=pt.x-a.x, dy=pt.y-a.y;
-        const dist = Math.hypot(dx,dy);
-        if (dist === 0) continue;
-        let t = carry;
-        while (t <= dist){
-          const u = t / dist;
-          const x = a.x + dx*u;
-          const y = a.y + dy*u;
-          const p = (a.p ?? pressure) + ((pt.p ?? pressure)-(a.p ?? pressure))*u;
-          this.dab(ctx, x,y, b, color, p, erase);
-          t += spacing;
-        }
-        carry = t - dist;
-      }
-    }
-  }
-
-  const _brushEngine = new BrushEngine();
-  ASP.BrushEngine = _brushEngine;
-  ASP.BrushEngineClass = BrushEngine;
-  ASP.BrushEngine.createDefaultBrushes = ()=>DEFAULT_BRUSHES.map(b=>Object.assign({},b));
-  ASP.DEFAULT_BRUSHES = DEFAULT_BRUSHES;
-})();
+];
+ASP.BRUSH_CATEGORIES = ["Sketch", "Tinta", "Pintura", "Aquarela", "Airbrush", "Textura", "FX", "Pixel"];
