@@ -12,3 +12,8 @@ _p*.py
 _fix*.py
 _patch*.py
 __pycache__/
+
+android_apk/keystore/
+*.jks
+android_apk/local.properties
+
